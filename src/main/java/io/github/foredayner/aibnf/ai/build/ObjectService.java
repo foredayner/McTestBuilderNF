@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -43,8 +44,14 @@ public final class ObjectService {
 
     /** The object tag on an entity, or null. */
     public static String objectTag(Entity entity) {
+        // A building's furniture also carries the building's tag: the piece of furniture is the object.
         for (String t : entity.getTags()) {
-            if (!t.equals("aib_obj") && !t.equals("aib_box") && TAG.matcher(t).matches()) {
+            if (t.startsWith("aib_prop_") && TAG.matcher(t).matches()) {
+                return t;
+            }
+        }
+        for (String t : entity.getTags()) {
+            if (!t.equals("aib_obj") && !t.equals("aib_box") && !t.equals(io.github.foredayner.aibnf.ai.api.MinecraftAI.PASS_TAG) && TAG.matcher(t).matches()) {
                 return t;
             }
         }
@@ -83,6 +90,7 @@ public final class ObjectService {
             return;
         }
         ServerLevel world = player.serverLevel();
+        ObjectBuilds.cancel(tag); // still being placed: its remaining parts are not placed
         AABB area = new AABB(player.blockPosition()).inflate(NEARBY_RADIUS + 16);
         List<Entity> found = world.getEntitiesOfClass(Entity.class, area, e -> e.getTags().contains(tag));
         String name = null;
@@ -90,8 +98,12 @@ public final class ObjectService {
             if (e instanceof Interaction && e.hasCustomName()) {
                 name = e.getCustomName().getString();
             }
+            if (e.getTags().contains("aib_box")) {
+                clearLights(world, e.getBoundingBox().inflate(1.5));
+            }
             e.discard();
         }
+        ObjectItems.clearLights(world, found);
         if (found.isEmpty()) {
             AiNetworking.sendLog(player, "[History] 지울 소품을 찾지 못했어요 (이미 지워졌을 수 있어요).");
         } else {
@@ -100,12 +112,28 @@ public final class ObjectService {
         sendNearby(player);
     }
 
+    /** A lamp's hidden light block goes with the lamp. */
+    private static void clearLights(ServerLevel world, AABB box) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = (int) Math.floor(box.minX); x <= (int) Math.floor(box.maxX); x++) {
+            for (int y = (int) Math.floor(box.minY); y <= (int) Math.floor(box.maxY); y++) {
+                for (int z = (int) Math.floor(box.minZ); z <= (int) Math.floor(box.maxZ); z++) {
+                    if (world.getBlockState(pos.set(x, y, z)).is(net.minecraft.world.level.block.Blocks.LIGHT)) {
+                        world.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+    }
+
     /** List objects near the player (also ones placed before hitboxes existed). */
     public static List<Nearby> nearby(ServerPlayer player) {
         ServerLevel world = player.serverLevel();
         AABB area = new AABB(player.blockPosition()).inflate(NEARBY_RADIUS);
         Map<String, List<Entity>> groups = new LinkedHashMap<>();
-        for (Entity e : world.getEntities(EntityType.BLOCK_DISPLAY, area, e -> e.getTags().contains("aib"))) {
+        List<Entity> pieces = new ArrayList<>(world.getEntities(EntityType.BLOCK_DISPLAY, area, e -> e.getTags().contains("aib")));
+        pieces.addAll(world.getEntities(EntityType.ITEM_DISPLAY, area, e -> e.getTags().contains("aib"))); // painted pieces
+        for (Entity e : pieces) {
             String tag = objectTag(e);
             if (tag != null) {
                 groups.computeIfAbsent(tag, k -> new ArrayList<>()).add(e);

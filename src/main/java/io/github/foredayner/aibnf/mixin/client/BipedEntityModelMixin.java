@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Third person: an AI sword with an ordered attack motion moves the arm with that motion, and a
- * long AI weapon is held with both hands. (1.21 reads these from the render state; in 1.20.1
+ * long AI weapon is held with both hands. (1.21.4 reads these from the render state; in 1.21.1
  * the model gets the entity itself.)
  */
 @Mixin(HumanoidModel.class)

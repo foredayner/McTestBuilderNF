@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [2.0.0+mc1.21.1] - 2026-12-15
+
+### Changed
+
+- Ported to Minecraft 1.21.1 NeoForge from the 1.21.4 Fabric version 1.0.3, with all of its features
+  (prop presets, gear effects and bows, pants and shoes, damage numbers, outdoor helpers, the guide).
+  See PORT-1.21.1.md. The 1.20.1 Forge / NeoForge version moved to the `mc1.20.1` branch.
+
 ## [1.0.2] - 2026-07-17
 
 ### Changed

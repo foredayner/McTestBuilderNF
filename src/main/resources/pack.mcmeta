@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "${mod_name} resources",
-    "pack_format": 15
+    "description": "AI Build Assistant NF resources",
+    "pack_format": 34
   }
 }

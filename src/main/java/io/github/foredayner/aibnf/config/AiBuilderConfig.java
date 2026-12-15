@@ -33,6 +33,14 @@ public final class AiBuilderConfig {
     public int autoRetries = 2;
     /** Ollama: minutes to keep the model loaded after a request (-1 = until Ollama stops). */
     public int keepAliveMinutes = 30;
+    /** This player's own choice: big hits shake the view a little (equipment effects). */
+    public boolean screenShake = true;
+    /** This player's own choice: how damage numbers look (classic, flame or ice). */
+    public String damageStyle = "classic";
+    /** This game has opened the AI 공방 before (the 가이드 opens first only the very first time). */
+    public boolean guideSeen = false;
+    /** 소품: 사용 — buildings and objects may use colours, smooth pieces and the furniture library (off: blocks only). */
+    public boolean useProps = true;
     /** Last model typed for each provider, so switching provider does not lose it. */
     public java.util.Map<String, String> modelByProvider = new java.util.HashMap<>();
 
@@ -110,7 +118,7 @@ public final class AiBuilderConfig {
         this.modelName = modelName == null || modelName.isBlank() ? "qwen2.5-coder:7b" : modelName.trim();
         this.apiUrl = apiUrl == null || apiUrl.isBlank() ? this.provider.getDefaultApiUrl() : apiUrl.trim();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.ticksPerBlock = net.minecraft.util.Mth.clamp(ticksPerBlock, 1, 20);
+        this.ticksPerBlock = Math.clamp(ticksPerBlock, 1, 20);
         this.forbiddenBlocksPath = forbiddenBlocksPath == null || forbiddenBlocksPath.isBlank()
             ? "config/ai_builder/forbidden_blocks.txt"
             : forbiddenBlocksPath.trim();
@@ -173,6 +181,9 @@ public final class AiBuilderConfig {
         );
         copy.autoRetries = autoRetries;
         copy.keepAliveMinutes = keepAliveMinutes;
+        copy.screenShake = screenShake;
+        copy.guideSeen = guideSeen;
+        copy.useProps = useProps;
         copy.modelByProvider = new java.util.HashMap<>(modelByProvider);
         return copy;
     }
@@ -190,9 +201,9 @@ public final class AiBuilderConfig {
         if (apiKey == null) {
             apiKey = "";
         }
-        ticksPerBlock = net.minecraft.util.Mth.clamp(ticksPerBlock, 1, 20);
-        autoRetries = net.minecraft.util.Mth.clamp(autoRetries, 0, 5);
-        keepAliveMinutes = net.minecraft.util.Mth.clamp(keepAliveMinutes, -1, 1440);
+        ticksPerBlock = Math.clamp(ticksPerBlock, 1, 20);
+        autoRetries = Math.clamp(autoRetries, 0, 5);
+        keepAliveMinutes = Math.clamp(keepAliveMinutes, -1, 1440);
         if (modelByProvider == null) {
             modelByProvider = new java.util.HashMap<>();
         }

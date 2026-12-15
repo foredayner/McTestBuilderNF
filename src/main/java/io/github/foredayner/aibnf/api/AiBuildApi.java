@@ -111,8 +111,47 @@ public final class AiBuildApi {
      * extra instructions. {@code model} may name another model of the provider (null = configured).
      */
     public record BuildingRequest(String description, String style, List<String> rooms, List<String> marks, String extra,
-                                  String model) {
+                                  String model, String propEra, boolean room) {
+
+        /** Without furniture presets in mind (any period's may be used; nothing is added). */
+        public BuildingRequest(String description, String style, List<String> rooms, List<String> marks, String extra, String model) {
+            this(description, style, rooms, marks, extra, model, null, false);
+        }
     }
+
+    /**
+     * The furniture-preset period for a town of this period name (the scenario builder's periods:
+     * west_medieval → medieval, west_modern → 1920s, east_medieval / east_modern → joseon, east_postwar → postwar,
+     * west/east_contemporary → contemporary plus contemporary_west / contemporary_east), or "" when there are none for it.
+     */
+    public static String propEraFor(String period) {
+        if (period == null) {
+            return "";
+        }
+        return switch (period) {
+            case "west_medieval" -> "medieval";
+            case "west_modern" -> "1920s";
+            case "east_medieval", "east_modern" -> "joseon";
+            case "east_postwar" -> "postwar";
+            case "west_contemporary" -> "contemporary,contemporary_west";
+            case "east_contemporary" -> "contemporary,contemporary_east";
+            default -> "";
+        };
+    }
+
+    /**
+     * Put this in a request's {@code extra} for blocks only (소품: 안함): no colours, smooth pieces or
+     * library furniture, so the building stays whole in a world without this mod; a design that
+     * still uses them is sent back to be fixed.
+     */
+    public static final String BLOCKS_ONLY = AiController.BLOCKS_ONLY_NOTE.strip();
+
+    /**
+     * Put this in a request's {@code extra} for an outdoor scene: blocks past the site's edges (a
+     * tree crown or a rock leaning over) are trimmed at the edge instead of the design being sent back.
+     */
+    public static final String TRIM_TO_SITE = "TRIMMED AT THE EDGES: leaves, rocks or anything else reaching past the site are cut off"
+        + " at its edges, so keep the important things well inside.";
 
     /** Design frame of a building: the designer stands at (0, 0, 0) looking north (-Z). */
     private static final float DESIGN_YAW = 180f;
@@ -146,6 +185,17 @@ public final class AiBuildApi {
         if (req.extra() != null && !req.extra().isBlank()) {
             user.append("\n").append(req.extra().trim()).append("\n");
         }
+        boolean blocksOnly = req.extra() != null && req.extra().contains(BLOCKS_ONLY);
+        boolean trim = req.extra() != null && req.extra().contains(TRIM_TO_SITE);
+        if (req.propEra() != null && !blocksOnly) {
+            String catalog = io.github.foredayner.aibnf.ai.build.PropLibrary.catalog(req.propEra());
+            if (catalog.isEmpty()) {
+                user.append("\nFURNITURE PRESETS: none for this period; do not use ai.prop (furnish with blocks).\n");
+            } else {
+                user.append("\nFURNITURE PRESETS for this town's period (use them where they fit the rooms, with ai.prop; no other ids):\n")
+                    .append(catalog);
+            }
+        }
         user.append("\nWrite the Groovy script for it now.");
         AiPrompt base = AiController.buildingPromptWith(user.toString());
         List<String> wanted = new ArrayList<>();
@@ -159,9 +209,28 @@ public final class AiBuildApi {
             if (!eval.ok()) {
                 return eval.failure();
             }
+            if (trim) {
+                int cut = trim(eval.plan(), site);
+                if (cut > 0 && log != null) {
+                    log.accept("Trimmed " + cut + " pieces at the site's edges");
+                }
+            }
             String problem = siteProblem(eval.plan(), site);
             if (problem == null) {
                 problem = missingMarks(eval.plan(), wanted);
+            }
+            if (problem == null && blocksOnly) {
+                problem = AiController.blocksOnlyProblemForTests(eval.plan());
+            }
+            if (problem == null && !blocksOnly) {
+                // Furniture presets: wrong ones out, and an empty inside furnished with the period's basics.
+                List<String> notes = io.github.foredayner.aibnf.ai.build.PropFitter.fit(eval.plan(), req.propEra(), req.propEra() != null,
+                    req.room() ? new int[] { 0, -site.depth(), site.width() - 1, -1 } : null);
+                if (log != null) {
+                    for (String n : notes) {
+                        log.accept(n);
+                    }
+                }
             }
             return problem == null ? eval.plan() : problem;
         });
@@ -193,6 +262,64 @@ public final class AiBuildApi {
             }
         }
         return problems.isEmpty() ? null : "The building leaves its site:\n- " + String.join("\n- ", problems);
+    }
+
+    /**
+     * Cut every block op to what the site check allows (a hollow or outline fill is split into its
+     * faces first, so no new wall appears along the cut). Returns how many ops were cut or dropped.
+     */
+    static int trim(BuildPlan plan, Site site) {
+        int loX = -1, hiX = site.width(), loY = -2, hiY = site.maxHeight() + 2, loZ = -site.depth() - 1, hiZ = 0;
+        List<BuildPlan.Op> out = new ArrayList<>(plan.ops.size());
+        int cut = 0;
+        for (BuildPlan.Op op : plan.ops) {
+            int minX = Math.min(op.x1, op.x2), maxX = Math.max(op.x1, op.x2);
+            int minY = Math.min(op.y1, op.y2), maxY = Math.max(op.y1, op.y2);
+            int minZ = Math.min(op.z1, op.z2), maxZ = Math.max(op.z1, op.z2);
+            if (minX >= loX && maxX <= hiX && minY >= loY && maxY <= hiY && minZ >= loZ && maxZ <= hiZ) {
+                out.add(op);
+                continue;
+            }
+            cut++;
+            List<BuildPlan.Op> pieces = new ArrayList<>();
+            boolean hollow = "hollow".equals(op.mode), outline = "outline".equals(op.mode);
+            if ("fill".equals(op.kind) && (hollow || outline)) {
+                int[][] faces = {
+                    { minX, minY, minZ, minX, maxY, maxZ }, { maxX, minY, minZ, maxX, maxY, maxZ },
+                    { minX, minY, minZ, maxX, minY, maxZ }, { minX, maxY, minZ, maxX, maxY, maxZ },
+                    { minX, minY, minZ, maxX, maxY, minZ }, { minX, minY, maxZ, maxX, maxY, maxZ } };
+                if (hollow && maxX - minX > 1 && maxY - minY > 1 && maxZ - minZ > 1) {
+                    pieces.add(new BuildPlan.Op("fill", minX + 1, minY + 1, minZ + 1, maxX - 1, maxY - 1, maxZ - 1, "minecraft:air", "replace"));
+                }
+                for (int[] f : faces) {
+                    pieces.add(new BuildPlan.Op("fill", f[0], f[1], f[2], f[3], f[4], f[5], op.block, "replace"));
+                }
+            } else {
+                pieces.add(op);
+            }
+            for (BuildPlan.Op p : pieces) {
+                int x1 = Math.max(loX, Math.min(p.x1, p.x2)), x2 = Math.min(hiX, Math.max(p.x1, p.x2));
+                int y1 = Math.max(loY, Math.min(p.y1, p.y2)), y2 = Math.min(hiY, Math.max(p.y1, p.y2));
+                int z1 = Math.max(loZ, Math.min(p.z1, p.z2)), z2 = Math.min(hiZ, Math.max(p.z1, p.z2));
+                if (x1 > x2 || y1 > y2 || z1 > z2) {
+                    continue;
+                }
+                if (p == op) {
+                    p.x1 = x1; p.x2 = x2; p.y1 = y1; p.y2 = y2; p.z1 = z1; p.z2 = z2;
+                    out.add(p);
+                } else {
+                    out.add(new BuildPlan.Op(p.kind, x1, y1, z1, x2, y2, z2, p.block, p.mode));
+                }
+            }
+        }
+        plan.ops.clear();
+        plan.ops.addAll(out);
+        return cut;
+    }
+
+    /** Tests: the trim. */
+    public static int trimForTests(BuildPlan plan, Site site) {
+        return trim(plan, site);
     }
 
     /** Tests: the site check. */
@@ -348,6 +475,11 @@ public final class AiBuildApi {
             }
         }
         out.parts = plan.parts;
+        for (BuildPlan.Prop p : plan.props == null ? List.<BuildPlan.Prop>of() : plan.props) {
+            if (p.x >= 0 && p.x <= site.width() - 1 && p.z >= -site.depth() && p.z <= -1) {
+                out.props.add(p);
+            }
+        }
         return out;
     }
 

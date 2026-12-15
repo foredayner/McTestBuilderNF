@@ -1,22 +1,8 @@
 package io.github.foredayner.aibnf.network;
 
-import io.github.foredayner.aibnf.AiBuildAssistantMod;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
 import io.github.foredayner.aibnf.ai.approval.BuildApproval;
 import io.github.foredayner.aibnf.ai.build.BuildRecord;
 import io.github.foredayner.aibnf.ai.build.RebuildService;
@@ -25,145 +11,194 @@ import io.github.foredayner.aibnf.ai.build.ObjectService;
 import io.github.foredayner.aibnf.config.AiBuilderConfig;
 import io.github.foredayner.aibnf.config.AiProvider;
 import io.github.foredayner.aibnf.config.ForbiddenBlockRegistry;
-import io.github.foredayner.aibnf.network.AiNetworkPayloads.*;
 
 public final class AiNetworking {
 
-    /** Bump when a message changes; both sides must have the same mod version. */
-    private static final String PROTOCOL = "1";
-
-    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(AiBuildAssistantMod.MOD_ID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
-
-    /**
-     * What the player's game does with each server -> client message. Filled in by the client
-     * code (AiClientNetworking) so this class never loads client-only classes on a server.
-     */
-    public static final Map<Class<?>, Consumer<Object>> CLIENT_HANDLERS = new ConcurrentHashMap<>();
-
     private static boolean payloadsRegistered = false;
-    private static int nextId = 0;
 
     private AiNetworking() {
     }
 
-    private static <M extends Msg> void toClient(Class<M> type, Function<FriendlyByteBuf, M> read) {
-        CHANNEL.messageBuilder(type, nextId++, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(Msg::write)
-            .decoder(read)
-            .consumerMainThread((msg, ctx) -> {
-                Consumer<Object> handler = CLIENT_HANDLERS.get(type);
-                if (handler != null) {
-                    handler.accept(msg);
-                }
-            })
-            .add();
+    /** Lists the packets and registers the server's handlers (both sides run this). */
+    public static void register(net.neoforged.bus.api.IEventBus modBus) {
+        registerPayloads();
+        registerServerReceivers();
+        Net.register(modBus);
     }
 
-    private static <M extends Msg> void toServer(Class<M> type, Function<FriendlyByteBuf, M> read,
-                                                 BiConsumer<M, ServerPlayer> handler) {
-        CHANNEL.messageBuilder(type, nextId++, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(Msg::write)
-            .decoder(read)
-            .consumerMainThread((M msg, Supplier<NetworkEvent.Context> ctx) -> {
-                ServerPlayer player = ctx.get().getSender();
-                if (player != null) {
-                    handler.accept(msg, player);
-                }
-            })
-            .add();
-    }
-
-    /** Registers every message (both directions). Called once while the mod loads. */
     public static void registerPayloads() {
         if (payloadsRegistered) {
             return;
         }
         payloadsRegistered = true;
 
-        toClient(AiLogS2CPayload.class, AiLogS2CPayload::read);
-        toClient(ApprovalPendingS2CPayload.class, ApprovalPendingS2CPayload::read);
-        toClient(ApprovalClearS2CPayload.class, ApprovalClearS2CPayload::read);
-        toClient(BuildCompleteS2CPayload.class, BuildCompleteS2CPayload::read);
-        toClient(SparkS2CPayload.class, SparkS2CPayload::read);
-        toClient(NearbyObjectsS2CPayload.class, NearbyObjectsS2CPayload::read);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.AiLogS2CPayload.ID, AiNetworkPayloads.AiLogS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.DamageNumberS2CPayload.ID, AiNetworkPayloads.DamageNumberS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.ApprovalPendingS2CPayload.ID, AiNetworkPayloads.ApprovalPendingS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.ApprovalClearS2CPayload.ID, AiNetworkPayloads.ApprovalClearS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.ApprovalAcceptC2SPayload.ID, AiNetworkPayloads.ApprovalAcceptC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.ApprovalDenyC2SPayload.ID, AiNetworkPayloads.ApprovalDenyC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.AiSettingsSyncC2SPayload.ID, AiNetworkPayloads.AiSettingsSyncC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.BuildCompleteS2CPayload.ID, AiNetworkPayloads.BuildCompleteS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.ServerAiInfoS2CPayload.ID, AiNetworkPayloads.ServerAiInfoS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.RebuildPartC2SPayload.ID, AiNetworkPayloads.RebuildPartC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.UndoC2SPayload.ID, AiNetworkPayloads.UndoC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.AttackSwingC2SPayload.ID, AiNetworkPayloads.AttackSwingC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.SparkS2CPayload.ID, AiNetworkPayloads.SparkS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.BreakObjectC2SPayload.ID, AiNetworkPayloads.BreakObjectC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.RemoveObjectC2SPayload.ID, AiNetworkPayloads.RemoveObjectC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.NearbyRequestC2SPayload.ID, AiNetworkPayloads.NearbyRequestC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.NearbyObjectsS2CPayload.ID, AiNetworkPayloads.NearbyObjectsS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.HistoryS2CPayload.ID, AiNetworkPayloads.HistoryS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.HistoryDeleteC2SPayload.ID, AiNetworkPayloads.HistoryDeleteC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.OrderC2SPayload.ID, AiNetworkPayloads.OrderC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.HistoryDeleteAllC2SPayload.ID,
+            AiNetworkPayloads.HistoryDeleteAllC2SPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toClient(AiNetworkPayloads.JournalS2CPayload.ID, AiNetworkPayloads.JournalS2CPayload.CODEC);
+        io.github.foredayner.aibnf.network.Net.toServer(AiNetworkPayloads.PropGiveC2SPayload.ID, AiNetworkPayloads.PropGiveC2SPayload.CODEC);
+    }
 
-        toServer(ApprovalAcceptC2SPayload.class, ApprovalAcceptC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
-                BuildApproval.approveFor(player);
-            }
+    public static void registerServerReceivers() {
+        // Everyone learns what the server's AI is when they join (for the web search button and the settings tab).
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
+                if (event.getEntity() instanceof ServerPlayer player) {
+                    sendServerInfo(player);
+                    // Everyone's designs and the shared 작업 일지.
+                    sendHistoryTo(player);
+                    io.github.foredayner.aibnf.ai.WorkJournal.sendAllTo(player);
+                }
+            });
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.HistoryDeleteC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player()) && io.github.foredayner.aibnf.ai.build.SharedHistory.delete(context.server(), payload.id())) {
+                    byte[] id = payload.id().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    for (ServerPlayer p : context.server().getPlayerList().getPlayers()) {
+                        if (io.github.foredayner.aibnf.network.Net.canSend(p, AiNetworkPayloads.HistoryS2CPayload.ID)) {
+                            io.github.foredayner.aibnf.network.Net.send(p, new AiNetworkPayloads.HistoryS2CPayload(AiNetworkPayloads.HistoryS2CPayload.REMOVE, id));
+                        }
+                    }
+                }
+            });
         });
-        toServer(ApprovalDenyC2SPayload.class, ApprovalDenyC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
-                BuildApproval.denyFor(player);
-            }
+
+        // 소품 프리셋: a furniture preset from the library as an item.
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.PropGiveC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                io.github.foredayner.aibnf.ai.build.PropLibrary.Def def = io.github.foredayner.aibnf.ai.build.PropLibrary.get(payload.id());
+                if (def != null && allowed(context.player())) {
+                    context.player().getInventory().placeItemBackInInventory(io.github.foredayner.aibnf.ai.build.ObjectItems.propStack(def));
+                    sendLog(context.player(), "[프리셋] \"" + def.name() + "\"을(를) 받았어요.");
+                }
+            });
         });
-        // The server's AI settings (and API key) are only changed by operators.
-        toServer(AiSettingsSyncC2SPayload.class, AiSettingsSyncC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
+
+        // 전체 삭제: every kept design of one kind (one 보관함 tab), for everyone.
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.HistoryDeleteAllC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    for (String id : io.github.foredayner.aibnf.ai.build.SharedHistory.deleteAll(context.server(), payload.kind())) {
+                        byte[] bytes = id.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        for (ServerPlayer p : context.server().getPlayerList().getPlayers()) {
+                            if (io.github.foredayner.aibnf.network.Net.canSend(p, AiNetworkPayloads.HistoryS2CPayload.ID)) {
+                                io.github.foredayner.aibnf.network.Net.send(p, new AiNetworkPayloads.HistoryS2CPayload(AiNetworkPayloads.HistoryS2CPayload.REMOVE, bytes));
+                            }
+                        }
+                    }
+                }
+            });
+        });
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.ApprovalAcceptC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    BuildApproval.approveFor(context.player());
+                }
+            });
+        });
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.ApprovalDenyC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    BuildApproval.denyFor(context.player());
+                }
+            });
+        });
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.AiSettingsSyncC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                // The server's AI settings (and API key) are changed only by the server's owner: a
+                // friend's own (default) settings must never replace them.
+                ServerPlayer player = context.player();
+                if (!canEditSettings(player)) {
+                    player.displayClientMessage(Component.literal(SETTINGS_OWNER_ONLY), true);
+                    sendServerInfo(player);
+                    return;
+                }
                 applySettings(payload);
-            }
+                for (ServerPlayer p : context.server().getPlayerList().getPlayers()) {
+                    sendServerInfo(p);
+                }
+            });
         });
-        toServer(RemoveObjectC2SPayload.class, RemoveObjectC2SPayload::read, (payload, player) -> {
-            if (!allowed(player)) {
-                return;
-            }
-            if (payload.tag().isEmpty()) {
-                ObjectService.removeByEntity(player, payload.entityId());
-            } else {
-                ObjectService.removeByTag(player, payload.tag());
-            }
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.RemoveObjectC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (!allowed(context.player())) {
+                    return;
+                }
+                if (payload.tag().isEmpty()) {
+                    ObjectService.removeByEntity(context.player(), payload.entityId());
+                } else {
+                    ObjectService.removeByTag(context.player(), payload.tag());
+                }
+            });
         });
-        toServer(NearbyRequestC2SPayload.class, NearbyRequestC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
-                ObjectService.sendNearby(player);
-            }
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.NearbyRequestC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    ObjectService.sendNearby(context.player());
+                }
+            });
         });
-        toServer(BreakObjectC2SPayload.class, BreakObjectC2SPayload::read,
-            (payload, player) -> io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(player, payload.entityId()));
+
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.BreakObjectC2SPayload.ID, (payload, context) ->
+            context.server().execute(() -> io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(context.player(), payload.entityId())));
         // Using what was made is open to everyone: swinging an AI weapon plays its effect.
-        toServer(AttackSwingC2SPayload.class, AttackSwingC2SPayload::read,
-            (payload, player) -> io.github.foredayner.aibnf.ai.build.GearEffects.onSwing(player));
-        toServer(UndoC2SPayload.class, UndoC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
-                UndoService.undo(player);
-            }
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.AttackSwingC2SPayload.ID, (payload, context) ->
+            context.server().execute(() -> io.github.foredayner.aibnf.ai.build.GearEffects.onSwing(context.player())));
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.UndoC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    UndoService.undo(context.player());
+                }
+            });
         });
-        toServer(RebuildPartC2SPayload.class, RebuildPartC2SPayload::read, (payload, player) -> {
-            if (allowed(player)) {
-                RebuildService.receivePart(player, payload.id(), payload.index(), payload.total(),
-                    payload.mode(), payload.scalePercent(), payload.data());
-            }
+
+        // An order from the order screen: the same check as /aibuild (operators only), then the same request.
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.OrderC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (!allowed(context.player())) {
+                    return;
+                }
+                io.github.foredayner.aibnf.ai.AiOrder order = io.github.foredayner.aibnf.ai.AiOrder.fromGzip(payload.data());
+                if (order == null || order.prompt.isBlank()) {
+                    sendLog(context.player(), "[AI] Error: 주문을 읽지 못했어요.");
+                    return;
+                }
+                io.github.foredayner.aibnf.ai.AiController.requestOrder(context.player(), order);
+            });
         });
-    }
-
-    /** Send a message to one player's game. */
-    public static void send(ServerPlayer player, Msg message) {
-        if (connected(player)) {
-            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
-        }
-    }
-
-    /** Fake players (game tests, other mods' machines) have no network connection to send on. */
-    private static boolean connected(ServerPlayer player) {
-        return player.connection != null && player.connection.connection != null && player.connection.connection.isConnected();
-    }
-
-    /** Players in this world within {@code range} blocks of a point (who should see an effect there). */
-    public static java.util.List<ServerPlayer> playersAround(net.minecraft.server.level.ServerLevel world,
-                                                             net.minecraft.world.phys.Vec3 at, double range) {
-        java.util.List<ServerPlayer> out = new java.util.ArrayList<>();
-        for (ServerPlayer p : world.players()) {
-            if (p.position().distanceToSqr(at) <= range * range) {
-                out.add(p);
-            }
-        }
-        return out;
-    }
-
-    /** True if this player's game has this mod (and can receive its messages). */
-    public static boolean canSend(ServerPlayer player) {
-        return connected(player) && CHANNEL.isRemotePresent(player.connection.connection);
+        io.github.foredayner.aibnf.network.Net.onServer(AiNetworkPayloads.RebuildPartC2SPayload.ID, (payload, context) -> {
+            context.server().execute(() -> {
+                if (allowed(context.player())) {
+                    RebuildService.receivePart(context.player(), payload.id(), payload.index(), payload.total(),
+                        payload.mode(), payload.scalePercent(), payload.data());
+                }
+            });
+        });
     }
 
     /** Permission level that may use the AI 공방 (requests, settings, 손에 받기, undo, removal). */
@@ -184,6 +219,33 @@ public final class AiNetworking {
         return false;
     }
 
+    public static final String SETTINGS_OWNER_ONLY = "AI 설정은 서버 주인만 바꿀 수 있어요.";
+
+    /**
+     * Whether a player may change the server's AI settings: the player who opened the world (single
+     * player or LAN), or on a dedicated server an operator of the highest level (4).
+     */
+    public static boolean canEditSettings(ServerPlayer player) {
+        if (player == null || player.getServer() == null) {
+            return false;
+        }
+        var server = player.getServer();
+        if (!server.isDedicatedServer()) {
+            return server.isSingleplayerOwner(player.getGameProfile());
+        }
+        return player.hasPermissions(4);
+    }
+
+    /** Tell a player what the server's AI is (never the key) and whether they may change it. */
+    public static void sendServerInfo(ServerPlayer player) {
+        if (player == null || !io.github.foredayner.aibnf.network.Net.canSend(player, AiNetworkPayloads.ServerAiInfoS2CPayload.ID)) {
+            return;
+        }
+        AiBuilderConfig c = AiBuilderConfig.get();
+        io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.ServerAiInfoS2CPayload(c.provider.name(), c.modelName, c.apiUrl,
+            c.openAiWebSearchEnabled, canEditSettings(player)));
+    }
+
     private static void applySettings(AiNetworkPayloads.AiSettingsSyncC2SPayload payload) {
         AiProvider provider;
         try {
@@ -192,11 +254,14 @@ public final class AiNetworking {
             provider = AiProvider.OLLAMA;
         }
 
+        // An empty key keeps the one the server has (a settings screen that does not know the key
+        // must not wipe it).
+        String key = payload.apiKey() == null || payload.apiKey().isBlank() ? AiBuilderConfig.get().apiKey : payload.apiKey();
         AiBuilderConfig.get().applyFrom(
             provider,
             payload.modelName(),
             payload.apiUrl(),
-            payload.apiKey(),
+            key,
             payload.ticksPerBlock(),
             payload.forbiddenBlocksPath(),
             ForbiddenBlockRegistry.decodeFromNetwork(payload.forbiddenBlocksData()),
@@ -220,10 +285,11 @@ public final class AiNetworking {
         if (debugOnly && !AiBuilderConfig.get().debugLogEnabled) {
             return;
         }
+        io.github.foredayner.aibnf.ai.WorkJournal.log(player, message);
 
         runOnServerThread(player, () -> {
             if (player.connection != null) {
-                send(player, new AiNetworkPayloads.AiLogS2CPayload(message));
+                io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.AiLogS2CPayload(message));
             }
         });
     }
@@ -231,23 +297,47 @@ public final class AiNetworking {
     public static void sendApprovalPending(ServerPlayer player, String description) {
         runOnServerThread(player, () -> {
             if (player.connection != null) {
-                send(player, new AiNetworkPayloads.ApprovalPendingS2CPayload(description));
+                io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.ApprovalPendingS2CPayload(description));
             }
         });
     }
 
+    /**
+     * A finished design: kept with the world, sent to the player who asked for it (their own
+     * 보관함 and its "added" note) and to everyone else (the shared 보관함).
+     */
     public static void sendBuildComplete(ServerPlayer player, BuildRecord record) {
         runOnServerThread(player, () -> {
+            if (record.owner == null || record.owner.isEmpty()) {
+                record.owner = player.getName().getString();
+            }
+            io.github.foredayner.aibnf.ai.build.SharedHistory.save(player.getServer(), record);
+            byte[] data = record.toGzip();
             if (player.connection != null) {
-                send(player, new AiNetworkPayloads.BuildCompleteS2CPayload(record.toGzip()));
+                io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.BuildCompleteS2CPayload(data));
+            }
+            for (ServerPlayer p : player.getServer().getPlayerList().getPlayers()) {
+                if (p != player && io.github.foredayner.aibnf.network.Net.canSend(p, AiNetworkPayloads.HistoryS2CPayload.ID)) {
+                    io.github.foredayner.aibnf.network.Net.send(p, new AiNetworkPayloads.HistoryS2CPayload(AiNetworkPayloads.HistoryS2CPayload.ADD, data));
+                }
             }
         });
+    }
+
+    /** Joining: the kept designs, newest first. */
+    public static void sendHistoryTo(ServerPlayer player) {
+        if (player == null || !io.github.foredayner.aibnf.network.Net.canSend(player, AiNetworkPayloads.HistoryS2CPayload.ID)) {
+            return;
+        }
+        for (BuildRecord record : io.github.foredayner.aibnf.ai.build.SharedHistory.list(player.getServer(), io.github.foredayner.aibnf.ai.build.SharedHistory.SYNC_LIMIT)) {
+            io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.HistoryS2CPayload(AiNetworkPayloads.HistoryS2CPayload.ADD, record.toGzip()));
+        }
     }
 
     public static void sendNearby(ServerPlayer player, String json) {
         runOnServerThread(player, () -> {
             if (player.connection != null) {
-                send(player, new AiNetworkPayloads.NearbyObjectsS2CPayload(json));
+                io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.NearbyObjectsS2CPayload(json));
             }
         });
     }
@@ -255,7 +345,7 @@ public final class AiNetworking {
     public static void sendApprovalClear(ServerPlayer player) {
         runOnServerThread(player, () -> {
             if (player.connection != null) {
-                send(player, new AiNetworkPayloads.ApprovalClearS2CPayload());
+                io.github.foredayner.aibnf.network.Net.send(player, new AiNetworkPayloads.ApprovalClearS2CPayload());
             }
         });
     }

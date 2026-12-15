@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
 /**
  * An AI-made object as an item. Right-click the top of a block to set it there (facing you);
@@ -23,6 +22,17 @@ public class ObjectItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
+        if (ObjectItems.propOf(context.getItemInHand()) != null) {
+            // A furniture preset: on a block's top, a wall, a ceiling or a window, as the prop is mounted.
+            if (context.getLevel().isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+            if (!(context.getPlayer() instanceof ServerPlayer player)) {
+                return InteractionResult.PASS;
+            }
+            return ObjectItems.useProp(player, context.getItemInHand(), context.getClickedPos(), context.getClickedFace(), context.getClickLocation())
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        }
         if (context.getClickedFace() != Direction.UP) {
             if (!context.getLevel().isClientSide() && context.getPlayer() != null) {
                 context.getPlayer().displayClientMessage(Component.literal("블록 윗면을 클릭하면 그 위에 놓여요").withStyle(ChatFormatting.GRAY), true);
@@ -36,10 +46,5 @@ public class ObjectItem extends Item {
             return InteractionResult.PASS;
         }
         return ObjectItems.use(player, context.getItemInHand(), context.getClickedPos()) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
-    }
-
-    @Override
-    public void initializeClient(java.util.function.Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(io.github.foredayner.aibnf.client.ObjectIconRenderer.EXTENSIONS);
     }
 }

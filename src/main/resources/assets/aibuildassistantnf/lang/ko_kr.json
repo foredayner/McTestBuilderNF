@@ -17,5 +17,11 @@
   "item.aibuildassistantnf.gear_helmet": "AI 투구",
   "item.aibuildassistantnf.gear_hat": "AI 모자",
   "item.aibuildassistantnf.gear_chestplate": "AI 갑옷",
-  "item.aibuildassistantnf.gear_back": "AI 등 장식"
+  "item.aibuildassistantnf.gear_back": "AI 등 장식",
+  "item.aibuildassistantnf.gear_pants": "AI 바지",
+  "item.aibuildassistantnf.gear_shoes": "AI 신발",
+  "item.aibuildassistantnf.paint": "AI 색칠 조각",
+  "item.aibuildassistantnf.paint_75": "AI 색칠 조각 (75%)",
+  "item.aibuildassistantnf.paint_50": "AI 색칠 조각 (50%)",
+  "item.aibuildassistantnf.paint_25": "AI 색칠 조각 (25%)"
 }

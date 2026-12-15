@@ -75,8 +75,7 @@ public final class SafeGroovyShellFactory {
         CompilerConfiguration configuration = new CompilerConfiguration();
         configuration.setScriptBaseClass(AiBuildScriptBase.class.getName());
         configuration.addCompilationCustomizers(buildSecureAstCustomizer());
-        // Under Forge the mod's classes live in their own class loader; the script compiler must use
-        // it (not the thread's) to find the script base class and the ai.* API.
+        // The mod's own class loader: NeoForge loads mods in a layer the thread's loader cannot see.
         return new GroovyShell(SafeGroovyShellFactory.class.getClassLoader(), binding, configuration);
     }
 

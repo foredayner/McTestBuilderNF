@@ -40,12 +40,27 @@ public final class AiScriptApi {
         "groupEnd",
         "animate",
         "glow",
+        "colorWave",
         "aura",
         "oversize",
         "mark",
+        "prop",
+        "roofGable",
+        "roofHip",
+        "door",
+        "window",
+        "wallMix",
+        "tree",
+        "rock",
+        "bush",
+        "mound",
         "arrowStart",
         "arrowEnd",
-        "effect"
+        "effect",
+        "preset",
+        "shot",
+        "pixelArt",
+        "pixelBox"
     );
 
     private AiScriptApi() {

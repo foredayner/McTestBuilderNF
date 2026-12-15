@@ -1,10 +1,12 @@
 package io.github.foredayner.aibnf.content;
 
 import java.util.List;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 /**
- * Attack motions a sword can be ordered with (공격 모션). Only the look of the swing changes
+ * Attack motions a held weapon or tool (not a bow) can be ordered with (공격 모션). Only the look of the swing changes
  * (drawn by the client, in first and third person); damage, reach and attack speed stay vanilla.
  */
 public final class GearMotions {
@@ -16,6 +18,11 @@ public final class GearMotions {
     private static final List<String> KOREAN = List.of("기본", "가로베기", "내려찍기", "찌르기", "회전베기");
 
     private GearMotions() {
+    }
+
+    /** Which equipment takes an ordered attack motion: every held weapon and tool except bows. */
+    public static boolean applies(GearKind kind) {
+        return kind != null && !kind.worn() && kind != GearKind.BOW;
     }
 
     public static String normalize(String motion) {
@@ -32,11 +39,33 @@ public final class GearMotions {
     }
 
     /** The motion stored on a stack, or "". */
+    /** Where in a motion the blade strikes (0-1): its effects start there. */
+    public static final float STRIKE = 0.42F;
+
+    /**
+     * How long a motion takes (ticks), by the weapon's weight: short blades are quick, hammers and
+     * long weapons (2 blocks or more) slow and heavy.
+     */
+    public static float ticks(GearKind kind, double length) {
+        if (kind == GearKind.HAMMER || length >= 2.0) {
+            return 18;
+        }
+        if (length > 0 && length < 1.0) {
+            return 11;
+        }
+        return 14;
+    }
+
+    /** The ticks from the start of the swing to the strike. */
+    public static int strikeTicks(GearKind kind, double length) {
+        return Math.max(1, Math.round(ticks(kind, length) * STRIKE));
+    }
+
     public static String of(ItemStack stack) {
-        net.minecraft.nbt.CompoundTag data = io.github.foredayner.aibnf.content.ItemData.get(stack == null ? null : stack);
+        CustomData data = stack == null ? null : stack.get(DataComponents.CUSTOM_DATA);
         if (data == null || !data.contains(KEY)) {
             return "";
         }
-        return normalize(data.copy().getString(KEY));
+        return normalize(data.copyTag().getString(KEY));
     }
 }

@@ -132,6 +132,28 @@ public final class AiScriptFacade {
         return MinecraftAI.isBlockAllowed(blockName);
     }
 
+    public void pixelArt(java.util.Map<?, ?> palette, java.util.List<?> rows) {
+        MinecraftAI.pixelArt(palette, rows);
+    }
+
+    public void pixelArt(java.util.Map<?, ?> palette, java.util.List<?> rows, Number x, Number y, Number z) {
+        MinecraftAI.pixelArt(palette, rows, x, y, z);
+    }
+
+    public void pixelArt(java.util.Map<?, ?> palette, java.util.List<?> rows, Number x, Number y, Number z, Number pixelSize) {
+        MinecraftAI.pixelArt(palette, rows, x, y, z, pixelSize);
+    }
+
+    public void pixelArt(java.util.Map<?, ?> palette, java.util.List<?> rows, Number x, Number y, Number z, Number pixelSize,
+                         Number yaw, Number pitch, Number roll) {
+        MinecraftAI.pixelArt(palette, rows, x, y, z, pixelSize, yaw, pitch, roll);
+    }
+
+    public void pixelBox(java.util.Map<?, ?> palette, Number x, Number y, Number z, Number sx, Number sy, Number sz,
+                         java.util.Map<?, ?> faces) {
+        MinecraftAI.pixelBox(palette, x, y, z, sx, sy, sz, faces);
+    }
+
     public void addPart(String blockName, Number x, Number y, Number z, Number sx, Number sy, Number sz) {
         MinecraftAI.addPart(blockName, x, y, z, sx, sy, sz);
     }
@@ -213,6 +235,19 @@ public final class AiScriptFacade {
         MinecraftAI.glow(group);
     }
 
+    /** LED-like colours running over a group ('all' = the whole item): ai.colorWave('blade', ['#ff0000', '#0000ff'], 1). */
+    public void colorWave(String group, java.util.List<?> colors, Number speed) {
+        MinecraftAI.colorWave(group, colors, speed, "down", 1);
+    }
+
+    public void colorWave(String group, java.util.List<?> colors, Number speed, String flow) {
+        MinecraftAI.colorWave(group, colors, speed, flow, 1);
+    }
+
+    public void colorWave(String group, java.util.List<?> colors, Number speed, String flow, Number bands) {
+        MinecraftAI.colorWave(group, colors, speed, flow, bands);
+    }
+
     public void aura(String color, Number strength) {
         MinecraftAI.aura(color, strength);
     }
@@ -220,6 +255,20 @@ public final class AiScriptFacade {
     /** A colour-dot effect: ai.effect('attack', [shape: 'heart', color: '#ff66cc', moves: ['forward', 'fade']]). */
     public void effect(String when, java.util.Map<?, ?> settings) {
         MinecraftAI.effect(when, settings);
+    }
+
+    /** A ready-made layered effect: ai.preset('attack', 'fire_slash') or with changes [colors: [...], scale: 1.2, sound: '']. */
+    public void preset(String when, String name) {
+        MinecraftAI.preset(when, name, null);
+    }
+
+    public void preset(String when, String name, java.util.Map<?, ?> changes) {
+        MinecraftAI.preset(when, name, changes);
+    }
+
+    /** Bows: what is shot: ai.shot([kind: 'beam', color: '#ffe060']) or ai.shot([facing: 'spin', hit: 'vanish', size: 0.5]). */
+    public void shot(java.util.Map<?, ?> settings) {
+        MinecraftAI.shot(settings);
     }
 
     public void mark(String name, Number x, Number y, Number z) {
@@ -230,8 +279,84 @@ public final class AiScriptFacade {
         MinecraftAI.oversize();
     }
 
+    public void prop(String id, Number x, Number y, Number z, String facing) {
+        MinecraftAI.prop(id, x, y, z, facing);
+    }
+
+    public void roofGable(Number x, Number y, Number z, Number w, Number l, String material, String axis) {
+        MinecraftAI.roofGable(x, y, z, w, l, material, axis, null);
+    }
+
+    public void roofGable(Number x, Number y, Number z, Number w, Number l, String material, String axis, String gable) {
+        MinecraftAI.roofGable(x, y, z, w, l, material, axis, gable);
+    }
+
+    public void roofHip(Number x, Number y, Number z, Number w, Number l, String material) {
+        MinecraftAI.roofHip(x, y, z, w, l, material);
+    }
+
+    public void door(Number x, Number y, Number z, String facing) {
+        MinecraftAI.door(x, y, z, facing, "oak");
+    }
+
+    public void door(Number x, Number y, Number z, String facing, String material) {
+        MinecraftAI.door(x, y, z, facing, material);
+    }
+
+    public void window(Number x, Number y, Number z, Number w, Number h, String facing) {
+        MinecraftAI.window(x, y, z, w, h, facing, "spruce", null);
+    }
+
+    public void window(Number x, Number y, Number z, Number w, Number h, String facing, String frame) {
+        MinecraftAI.window(x, y, z, w, h, facing, frame, null);
+    }
+
+    public void window(Number x, Number y, Number z, Number w, Number h, String facing, String frame, String glass) {
+        MinecraftAI.window(x, y, z, w, h, facing, frame, glass);
+    }
+
+    public void wallMix(Number x, Number y, Number z, Number h, Number l, String direction, java.util.Map<?, ?> weights) {
+        MinecraftAI.wallMix(x, y, z, h, l, direction, weights);
+    }
+
+    public void tree(Number x, Number y, Number z, Number height, String kind) {
+        MinecraftAI.tree(x, y, z, height, kind, 0);
+    }
+
+    public void tree(Number x, Number y, Number z, Number height, String kind, Number trunk) {
+        MinecraftAI.tree(x, y, z, height, kind, trunk);
+    }
+
+    public void rock(Number x, Number y, Number z, Number w, Number h, Number l) {
+        MinecraftAI.rock(x, y, z, w, h, l, "stone");
+    }
+
+    public void rock(Number x, Number y, Number z, Number w, Number h, Number l, String kind) {
+        MinecraftAI.rock(x, y, z, w, h, l, kind);
+    }
+
+    public void bush(Number x, Number y, Number z, Number w, Number h, Number l) {
+        MinecraftAI.bush(x, y, z, w, h, l, "oak_leaves");
+    }
+
+    public void bush(Number x, Number y, Number z, Number w, Number h, Number l, String leaves) {
+        MinecraftAI.bush(x, y, z, w, h, l, leaves);
+    }
+
+    public void mound(Number x, Number y, Number z, Number w, Number h, Number l) {
+        MinecraftAI.mound(x, y, z, w, h, l, "grass_block");
+    }
+
+    public void mound(Number x, Number y, Number z, Number w, Number h, Number l, String top) {
+        MinecraftAI.mound(x, y, z, w, h, l, top);
+    }
+
     public void arrowStart() {
         MinecraftAI.arrowStart();
+    }
+
+    public void arrowStart(Number which) {
+        MinecraftAI.arrowStart(which);
     }
 
     public void arrowEnd() {

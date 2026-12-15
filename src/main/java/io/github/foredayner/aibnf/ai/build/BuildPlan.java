@@ -65,6 +65,23 @@ public final class BuildPlan {
         public double roll;
         /** Animation group (index into the plan's groups, 1-based); 0 = does not move. */
         public int group;
+        /**
+         * Painted round pieces drawn smooth by the mod: "sphere" (an ellipsoid filling sx, sy, sz),
+         * "cylinder" or "cone" (upright along the part's y, top radius = taper x bottom radius);
+         * null = a box. One piece instead of many small boxes.
+         */
+        public String shape;
+        public double taper = 1;
+
+        public static final java.util.Set<String> SHAPES = java.util.Set.of("sphere", "cylinder", "cone");
+
+        /** Copy the round shape of another piece onto this one (for copies that move, scale or turn it). */
+        public Part shapeOf(Part other) {
+            this.shape = other.shape;
+            this.taper = other.taper;
+            this.group = other.group;
+            return this;
+        }
 
         public Part() {
         }
@@ -86,7 +103,7 @@ public final class BuildPlan {
     /** A looping movement of one group of parts (equipment only), around a pivot point. */
     public static final class Anim {
         public int group;
-        /** spin, swing, bob, pulse or glow. */
+        /** spin, swing, bob, pulse, glow or color. */
         public String type;
         public double px;
         public double py;
@@ -95,8 +112,14 @@ public final class BuildPlan {
         public String axis;
         /** spin: turns per second; swing / bob / pulse: cycles per second. */
         public double speed;
-        /** swing: degrees; bob: blocks; pulse: fraction of the size. */
+        /** swing: degrees; bob: blocks; pulse: fraction of the size; color: bands of colour along the item. */
         public double amount;
+        /** color (a colour wave, like LEDs): the colours it runs through, and which way: down, up or all (together). */
+        public int[] colors;
+        public String flow;
+
+        /** The group that covers every piece of the item (for a colour wave over all of it). */
+        public static final int ALL = -1;
 
         public Anim() {
         }
@@ -130,11 +153,31 @@ public final class BuildPlan {
     public static final int MAX_PARTS = 400;
     /** Bows: the group of the pieces that make the arrow's shape. */
     public static final int ARROW_GROUP = 999;
+    /** Bows may have several arrow shapes (groups ARROW_GROUP .. ARROW_GROUP + MAX_ARROWS - 1), shot in turn or at random. */
+    public static final int MAX_ARROWS = 8;
+
+    /** Whether a group is one of a bow's arrow shapes. */
+    public static boolean isArrow(int group) {
+        return group >= ARROW_GROUP && group < ARROW_GROUP + MAX_ARROWS;
+    }
+
+    /** How many arrow shapes a bow has (the highest one made). */
+    public int arrowShapes() {
+        int n = 0;
+        for (Part p : parts) {
+            if (isArrow(p.group)) {
+                n = Math.max(n, p.group - ARROW_GROUP + 1);
+            }
+        }
+        return n;
+    }
     public static final double MAX_PART_SIZE = 16;
     public static final double MAX_PART_OFFSET = 64;
 
     public List<Op> ops = new ArrayList<>();
     public List<Part> parts = new ArrayList<>();
+    /** Round pieces the script asked for (spheres, cylinders, cones, capsules, tubes; mirrored twins too). Not kept. */
+    public transient int rounds;
     public String facing = "north";
     /** Equipment: movements of part groups (only when the order asked for an effect). */
     public List<Anim> anims = new ArrayList<>();
@@ -146,6 +189,28 @@ public final class BuildPlan {
     public boolean oversize;
     /** Named spots the script marked with ai.mark (e.g. where a clue goes), in the design frame. */
     public List<Mark> marks = new ArrayList<>();
+    /** Ready-made furniture from the prop library (ai.prop), in the design frame; placed with the building. */
+    public List<Prop> props = new ArrayList<>();
+
+    /** One library prop: which, the block it stands in (y may be a table's top) and the way its front looks. */
+    public static final class Prop {
+        public String id;
+        public double x;
+        public double y;
+        public double z;
+        public String facing = "south";
+
+        public Prop() {
+        }
+
+        public Prop(String id, double x, double y, double z, String facing) {
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.facing = facing;
+        }
+    }
 
     public static final class Mark {
         public String name;
@@ -168,7 +233,7 @@ public final class BuildPlan {
     public String motion = "";
 
     public boolean isEmpty() {
-        return (ops == null || ops.isEmpty()) && (parts == null || parts.isEmpty());
+        return (ops == null || ops.isEmpty()) && (parts == null || parts.isEmpty()) && (props == null || props.isEmpty());
     }
 
     public boolean isObject() {
@@ -211,8 +276,7 @@ public final class BuildPlan {
         for (Part p : parts) {
             out.parts.add(new Part(p.block,
                 px + (p.x - px) * s, py + (p.y - py) * s, pz + (p.z - pz) * s,
-                p.sx * s, p.sy * s, p.sz * s, p.yaw, p.pitch, p.roll));
-            out.parts.get(out.parts.size() - 1).group = p.group;
+                p.sx * s, p.sy * s, p.sz * s, p.yaw, p.pitch, p.roll).shapeOf(p));
         }
         return out;
     }
@@ -246,8 +310,7 @@ public final class BuildPlan {
         out.facing = facing;
         out.ops = new ArrayList<>(ops);
         for (Part p : parts) {
-            out.parts.add(new Part(p.block, p.x + dx, p.y + dy, p.z + dz, p.sx, p.sy, p.sz, p.yaw, p.pitch, p.roll));
-            out.parts.get(out.parts.size() - 1).group = p.group;
+            out.parts.add(new Part(p.block, p.x + dx, p.y + dy, p.z + dz, p.sx, p.sy, p.sz, p.yaw, p.pitch, p.roll).shapeOf(p));
         }
         return out;
     }

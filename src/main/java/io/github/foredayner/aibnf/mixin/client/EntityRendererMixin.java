@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * The game skips drawing an entity whose outline is off screen. Big AI equipment (a balloon
  * floating above the head, a giant hammer) reaches far past that outline, so it would vanish
  * while still in view: the outline used for that check is grown by the equipment's reach.
- * (In 1.20.1 that outline comes from the entity, not its renderer.)
+ * (On 1.21.1 that outline comes from the entity, not its renderer.)
  */
 @Mixin(Entity.class)
 public abstract class EntityRendererMixin {

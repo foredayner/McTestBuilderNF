@@ -109,7 +109,8 @@ public final class ScriptLinter {
                 if (wall && WALL_DIRECTIONS.contains(value.toLowerCase(Locale.ROOT))) {
                     continue;
                 }
-                String problem = blockProblem(value);
+                String problem = io.github.foredayner.aibnf.ai.build.Paint.is(value)
+                    ? paintProblem(name, value) : blockProblem(value);
                 // On a wall with no valid direction, the unknown word is the bad direction, not a block.
                 if (problem != null && !missingDirection) {
                     problems.add("line " + line + ": " + problem);
@@ -128,13 +129,22 @@ public final class ScriptLinter {
         }
     }
 
+    /** Colours are for object and equipment pieces only, and must be '#rrggbb' or '#rrggbb/50'. */
+    static String paintProblem(String call, String value) {
+        if (call.startsWith("place") || "clearArea".equals(call)) {
+            return call + " places real blocks: a colour like \"" + value + "\" only works for object and equipment pieces "
+                + "(addPart, addSphere, ...). Use a block name here.";
+        }
+        return io.github.foredayner.aibnf.ai.build.Paint.parse(value) == null ? "\"" + value + "\" is not a colour: " + io.github.foredayner.aibnf.ai.build.Paint.HELP + "." : null;
+    }
+
     /** Null if the block can be placed, otherwise why not. */
     static String blockProblem(String value) {
         String lower = value.toLowerCase(Locale.ROOT);
         String full = lower.contains(":") ? lower : "minecraft:" + lower;
         String id = full.contains("[") ? full.substring(0, full.indexOf('[')) : full;
         try {
-            if (!BuiltInRegistries.BLOCK.containsKey(new ResourceLocation(id))) {
+            if (!BuiltInRegistries.BLOCK.containsKey(ResourceLocation.parse(id))) {
                 return "\"" + value + "\" is not a block in Minecraft 1.21.4. Use ai.searchBlocks to find the right name.";
             }
         } catch (RuntimeException exception) {

@@ -68,6 +68,20 @@ public class AiSettingsScreen extends Screen {
         super(Component.literal("Minecraft AI Build Assistant Settings"));
         this.parent = parent;
         this.draft = AiBuilderConfig.get().copy();
+        if (remote()) {
+            // A server elsewhere: show its AI (its key is never sent here; an empty key keeps it).
+            AiProvider p = AiClientState.activeProvider();
+            this.draft.provider = p;
+            this.draft.modelName = AiClientState.activeModel();
+            this.draft.apiUrl = AiClientState.serverApiUrl();
+            this.draft.apiKey = "";
+        }
+    }
+
+    /** Connected to a server that is not running in this game (its settings live there). */
+    private static boolean remote() {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        return client.getConnection() != null && !client.hasSingleplayerServer() && AiClientState.hasServerInfo();
     }
 
     @Override
@@ -122,7 +136,7 @@ public class AiSettingsScreen extends Screen {
         this.apiKeyField = new EditBox(this.font, x + 5, at(176) + 6, w - 10, 12, Component.literal("API Key"));
         this.apiKeyField.setMaxLength(512);
         this.apiKeyField.setValue(this.draft.apiKey);
-        this.apiKeyField.setHint(Component.literal("sk-..."));
+        this.apiKeyField.setHint(Component.literal(remote() ? "비워 두면 서버의 키를 그대로 써요" : "sk-..."));
         this.apiKeyField.setFormatter(this::maskApiKey); // 1.21.4 name of addFormatter
         scrolledChild(this.apiKeyField);
 
@@ -294,6 +308,16 @@ public class AiSettingsScreen extends Screen {
 
     private void saveSettings() {
         syncDraft();
+        if (remote()) {
+            // The settings belong to that server: send them there, keep this game's own file as it is.
+            AiClientNetworking.sendSettingsSync(this.draft);
+            AiClientState.addLog("[Settings] 서버에 보냈어요. 모델: " + this.draft.modelName);
+            this.saved = true;
+            if (this.minecraft != null) {
+                this.minecraft.setScreen(this.parent);
+            }
+            return;
+        }
         AiBuilderConfig config = AiBuilderConfig.get();
         config.applyFrom(
             this.draft.provider,
@@ -332,7 +356,7 @@ public class AiSettingsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (verticalAmount != 0.0D && maxScroll() > 0) {
             int next = Math.max(0, Math.min(maxScroll(), this.scroll - (int) Math.signum(verticalAmount) * 24));
             if (next != this.scroll) {
@@ -343,7 +367,7 @@ public class AiSettingsScreen extends Screen {
             }
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, verticalAmount);
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
@@ -396,6 +420,9 @@ public class AiSettingsScreen extends Screen {
         return false;
     }
 
+    @Override
+    public void renderBackground(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    }
 
     private static final class BuildSpeedSlider extends AbstractSliderButton {
 
@@ -423,7 +450,7 @@ public class AiSettingsScreen extends Screen {
         }
 
         private static double normalize(int ticks) {
-            return (net.minecraft.util.Mth.clamp(ticks, 1, 20) - 1) / 19.0D;
+            return (Math.clamp(ticks, 1, 20) - 1) / 19.0D;
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.foredayner.aibnf.content;
 
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -12,8 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * A worn AI piece (helmet, hat, chest piece, back piece): right-click puts it on, like armour,
- * and it gives the armour of its vanilla item. Drawn on the wearer by WearRenderer.
+ * A worn AI piece (helmet, hat, chest piece, back piece, trousers, shoes): right-click puts it on,
+ * like armour, and it gives the armour of its vanilla item. Drawn on the wearer by WearRenderer.
  */
 public class GearWornItem extends GearToolItem implements Equipable {
 
@@ -32,7 +33,7 @@ public class GearWornItem extends GearToolItem implements Equipable {
     }
 
     @Override
-    public SoundEvent getEquipSound() {
-        return kind().base instanceof ArmorItem armor ? armor.getMaterial().getEquipSound() : SoundEvents.ARMOR_EQUIP_GENERIC;
+    public Holder<SoundEvent> getEquipSound() {
+        return kind().base instanceof ArmorItem armor ? armor.getMaterial().value().equipSound() : SoundEvents.ARMOR_EQUIP_GENERIC;
     }
 }

@@ -51,6 +51,9 @@ public class MinecraftAI {
      */
     public static void startRecording(BuildPlan plan, boolean fine) {
         recorder = plan;
+        if (plan.fx != null) {
+            plan.fx.axes = 2; // new designs: projectile shapes keep their x side to side
+        }
         canvas = new ShapeCanvas(fine);
         mirrorX = null;
         group = 0;
@@ -79,7 +82,7 @@ public class MinecraftAI {
 
     /** The group mirrored pieces of the current group go into. */
     private static int mirrorGroup() {
-        if (group == 0 || group == BuildPlan.ARROW_GROUP) {
+        if (group == 0 || BuildPlan.isArrow(group)) {
             return group;
         }
         for (Map.Entry<String, Integer> e : groupIds.entrySet()) {
@@ -105,6 +108,15 @@ public class MinecraftAI {
     /** Bows: pieces made until arrowEnd() are the shape of the arrows it shoots (not drawn on the bow). */
     public static void arrowStart() {
         group = BuildPlan.ARROW_GROUP;
+    }
+
+    /** Bows with several arrow shapes: ai.arrowStart(1) ... ai.arrowStart(8); each shot takes one (ai.shot order). */
+    public static void arrowStart(Number which) {
+        int n = which == null ? 1 : which.intValue();
+        if (n < 1 || n > BuildPlan.MAX_ARROWS) {
+            throw new IllegalArgumentException("arrowStart takes a shape number 1-" + BuildPlan.MAX_ARROWS + ", got " + which);
+        }
+        group = BuildPlan.ARROW_GROUP + n - 1;
     }
 
     public static void arrowEnd() {
@@ -172,6 +184,183 @@ public class MinecraftAI {
         }
     }
 
+    // ---------------------------------------------------------------- building parts (BuildingHelpers)
+
+    /** Set the helper's blocks; every block it names must exist (e.g. there are no "glass_stairs"). */
+    private static void placeCells(String what, List<BuildingHelpers.Cell> cells) {
+        placeCells(what, cells, "give a material that has stairs, slabs or trapdoors, e.g. 'spruce', 'dark_oak', 'stone_brick',"
+            + " 'deepslate_tile'");
+    }
+
+    private static void placeCells(String what, List<BuildingHelpers.Cell> cells, String hint) {
+        java.util.Set<String> checked = new java.util.HashSet<>();
+        for (BuildingHelpers.Cell c : cells) {
+            String id = c.block();
+            int open = id.indexOf('[');
+            String name = normalizeBlockId(open < 0 ? id : id.substring(0, open));
+            if (checked.add(name) && !BuiltInRegistries.BLOCK.containsKey(ResourceLocation.parse(name))) {
+                throw new IllegalArgumentException(what + ": there is no block " + name + " (" + hint + ")");
+            }
+        }
+        for (BuildingHelpers.Cell c : cells) {
+            placeBlock(c.x(), c.y(), c.z(), c.block());
+        }
+    }
+
+    public static void roofGable(Number x, Number y, Number z, Number w, Number l, String material, String axis, String gable) {
+        placeCells("roofGable", BuildingHelpers.roofGable(toInt(x), toInt(y), toInt(z), Math.max(1, toInt(w)), Math.max(1, toInt(l)),
+            material, axis, gable));
+    }
+
+    public static void roofHip(Number x, Number y, Number z, Number w, Number l, String material) {
+        placeCells("roofHip", BuildingHelpers.roofHip(toInt(x), toInt(y), toInt(z), Math.max(1, toInt(w)), Math.max(1, toInt(l)), material));
+    }
+
+    public static void door(Number x, Number y, Number z, String facing, String material) {
+        placeCells("door", BuildingHelpers.door(toInt(x), toInt(y), toInt(z), facing, material));
+    }
+
+    public static void window(Number x, Number y, Number z, Number w, Number h, String facing, String frame, String glass) {
+        placeCells("window", BuildingHelpers.window(toInt(x), toInt(y), toInt(z), Math.max(1, toInt(w)), Math.max(1, toInt(h)), facing, frame, glass));
+    }
+
+    public static void wallMix(Number x, Number y, Number z, Number h, Number l, String direction, Map<?, ?> weights) {
+        Map<String, Integer> w = new java.util.LinkedHashMap<>();
+        if (weights != null) {
+            for (Map.Entry<?, ?> e : weights.entrySet()) {
+                w.put(String.valueOf(e.getKey()), e.getValue() instanceof Number n ? n.intValue() : 0);
+            }
+        }
+        placeCells("wallMix", BuildingHelpers.wallMix(toInt(x), toInt(y), toInt(z), Math.max(1, toInt(h)), Math.max(1, toInt(l)), direction, w));
+    }
+
+    // ---------------------------------------------------------------- outdoor pieces (NatureHelpers)
+
+    private static List<BuildingHelpers.Cell> cells(List<Map.Entry<int[], String>> list) {
+        List<BuildingHelpers.Cell> out = new ArrayList<>(list.size());
+        for (Map.Entry<int[], String> e : list) {
+            int[] p = e.getKey();
+            out.add(new BuildingHelpers.Cell(p[0], p[1], p[2], e.getValue()));
+        }
+        return out;
+    }
+
+    /**
+     * The outdoor pieces: one that cannot be made (a block or kind that does not exist) is left out
+     * on its own, with a note in the log, instead of failing the whole design.
+     */
+    private static void nature(String what, java.util.function.Supplier<List<Map.Entry<int[], String>>> make, String hint) {
+        try {
+            placeCells(what, cells(make.get()), hint);
+        } catch (IllegalArgumentException e) {
+            io.github.foredayner.aibnf.AiBuildAssistantMod.LOGGER.warn("ai.{} left out: {}", what, e.getMessage());
+        }
+    }
+
+    public static void tree(Number x, Number y, Number z, Number height, String kind, Number trunk) {
+        nature("tree", () -> NatureHelpers.tree(toInt(x), toInt(y), toInt(z), toInt(height), kind, trunk == null ? 0 : toInt(trunk)),
+            "kind: one of " + NatureHelpers.TREES);
+    }
+
+    public static void rock(Number x, Number y, Number z, Number w, Number h, Number l, String kind) {
+        nature("rock", () -> NatureHelpers.rock(toInt(x), toInt(y), toInt(z), toInt(w), toInt(h), toInt(l), kind),
+            "kind: stone, mossy, granite, sandstone or dark");
+    }
+
+    public static void bush(Number x, Number y, Number z, Number w, Number h, Number l, String leaves) {
+        nature("bush", () -> NatureHelpers.bush(toInt(x), toInt(y), toInt(z), toInt(w), toInt(h), toInt(l), leaves),
+            "leaves: one of " + NatureHelpers.LEAVES);
+    }
+
+    public static void mound(Number x, Number y, Number z, Number w, Number h, Number l, String top) {
+        nature("mound", () -> NatureHelpers.mound(toInt(x), toInt(y), toInt(z), toInt(w), toInt(h), toInt(l), top),
+            "top: a ground block such as grass_block, moss_block, podzol, coarse_dirt");
+    }
+
+    /** Most library props one building may have (each is a few dozen display pieces). */
+    public static final int MAX_PROPS = 30;
+
+    /**
+     * A ready-made piece of furniture from the prop library, standing in block (x, y, z) with its
+     * front looking {@code facing} (north, south, east, west); y may be a table's top (e.g. 1.5 on a slab).
+     */
+    public static void prop(String id, Number x, Number y, Number z, String facing) {
+        if (recorder == null) {
+            return;
+        }
+        io.github.foredayner.aibnf.ai.build.PropLibrary.Def def = io.github.foredayner.aibnf.ai.build.PropLibrary.get(id);
+        if (def == null) {
+            throw new IllegalArgumentException("ai.prop: there is no prop \"" + id + "\"; use one of " + io.github.foredayner.aibnf.ai.build.PropLibrary.ids());
+        }
+        String f = facing == null ? "" : facing.trim().toLowerCase(Locale.ROOT);
+        if (!List.of("north", "south", "east", "west").contains(f)) {
+            throw new IllegalArgumentException("ai.prop: facing must be north, south, east or west (the way its front looks), not \"" + facing + "\"");
+        }
+        if (recorder.props.size() >= MAX_PROPS) {
+            throw new IllegalArgumentException("ai.prop: at most " + MAX_PROPS + " props in one building");
+        }
+        recorder.props.add(new BuildPlan.Prop(def.id(), toInt(x), toDouble(y), toInt(z), f));
+    }
+
+    /**
+     * Run an object script on its own (a library prop) and return its pieces, without disturbing a
+     * recording in progress.
+     */
+    public static BuildPlan recordDetached(String code) {
+        synchronized (SCRIPT_LOCK) {
+            return recordDetachedLocked(code);
+        }
+    }
+
+    /**
+     * Scripts record into shared state: one at a time (the game's server and its own window both
+     * run them in single player, e.g. the preset pictures).
+     */
+    public static final Object SCRIPT_LOCK = new Object();
+
+    private static BuildPlan recordDetachedLocked(String code) {
+        BuildPlan savedRecorder = recorder;
+        ShapeCanvas savedCanvas = canvas;
+        Double savedMirror = mirrorX;
+        int savedGroup = group;
+        Map<String, Integer> savedIds = groupIds;
+        BuildPlan plan = new BuildPlan();
+        try {
+            startRecording(plan, false);
+            io.github.foredayner.aibnf.ai.script.ScriptExecutor.ExecutionResult result = io.github.foredayner.aibnf.ai.script.ScriptExecutor.executeScript(code);
+            stopRecording();
+            if (!result.success()) {
+                throw new IllegalStateException(result.message());
+            }
+        } finally {
+            recorder = savedRecorder;
+            canvas = savedCanvas;
+            mirrorX = savedMirror;
+            group = savedGroup;
+            groupIds = savedIds;
+        }
+        plan.facing = "south";
+        return plan;
+    }
+
+    /** An object's pieces turned by quarter turns clockwise (as placing turns them), block states too. */
+    public static BuildPlan turned(BuildPlan plan, int turns) {
+        BuildPlan out = new BuildPlan();
+        out.facing = plan.facing;
+        for (BuildPlan.Part p : plan.parts) {
+            double cx = p.x, cz = p.z;
+            for (int i = 0; i < Math.floorMod(turns, 4); i++) {
+                double t = cx;
+                cx = -cz;
+                cz = t;
+            }
+            String block = io.github.foredayner.aibnf.ai.build.Paint.valid(p.block) ? p.block : rotateBlockState(p.block, turns);
+            BuildPlan.Part q = new BuildPlan.Part(block, cx, p.y, cz, p.sx, p.sy, p.sz, p.yaw - 90.0 * turns, p.pitch, p.roll);
+            out.parts.add(q.shapeOf(p));
+        }
+        return out;
+    }
+
     /** Equipment: the order asked for it to be big, so it may go past the slot's usual size. */
     public static void oversize() {
         if (recorder != null) {
@@ -191,6 +380,56 @@ public class MinecraftAI {
         Integer twin = groupIds.get(name.trim() + "~m");
         if (twin != null) {
             recorder.anims.add(new BuildPlan.Anim(twin, "glow", 0, 0, 0, "y", 1, 0));
+        }
+    }
+
+    /**
+     * The colour of a group (or 'all') runs through colours like LEDs: down (from the top to the
+     * bottom), up, or all together; speed = cycles per second; bands = how many colour stripes fit
+     * along its length at once (0.5-4). The pieces shine while they change.
+     */
+    public static void colorWave(String name, java.util.List<?> colors, Number speed, String flow, Number bands) {
+        if (recorder == null) {
+            return;
+        }
+        String key = name == null ? "" : name.trim();
+        boolean all = key.isEmpty() || key.equals("all");
+        if (!all && !groupIds.containsKey(key)) {
+            throw new IllegalArgumentException("colorWave: no group '" + name + "' (make it with ai.groupStart('" + name
+                + "') first, or use 'all' for the whole item)");
+        }
+        if (colors == null || colors.size() < 2 || colors.size() > 6) {
+            throw new IllegalArgumentException("colorWave needs 2-6 colours like ['#ff0000', '#00ff00', '#0000ff']");
+        }
+        int[] rgb = new int[colors.size()];
+        for (int i = 0; i < rgb.length; i++) {
+            String c = String.valueOf(colors.get(i)).trim().replace("#", "");
+            try {
+                rgb[i] = Integer.parseInt(c, 16) & 0xFFFFFF;
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException("colorWave colour must look like '#ff66cc', got '" + colors.get(i) + "'");
+            }
+        }
+        String f = flow == null ? "down" : flow.trim().toLowerCase(Locale.ROOT);
+        if (!f.equals("down") && !f.equals("up") && !f.equals("all")) {
+            throw new IllegalArgumentException("colorWave flow must be 'down', 'up' or 'all', got '" + flow + "'");
+        }
+        double s = Math.max(0.05, Math.min(4, Math.abs(toDouble(speed))));
+        double b = bands == null ? 1 : Math.max(0.5, Math.min(4, Math.abs(toDouble(bands))));
+        java.util.List<Integer> groups = new java.util.ArrayList<>();
+        if (all) {
+            groups.add(BuildPlan.Anim.ALL);
+        } else {
+            groups.add(groupIds.get(key));
+            if (groupIds.containsKey(key + "~m")) {
+                groups.add(groupIds.get(key + "~m"));
+            }
+        }
+        for (int g : groups) {
+            BuildPlan.Anim a = new BuildPlan.Anim(g, "color", 0, 0, 0, "y", s, b);
+            a.colors = rgb;
+            a.flow = f;
+            recorder.anims.add(a);
         }
     }
 
@@ -219,16 +458,54 @@ public class MinecraftAI {
         if (recorder == null) {
             return;
         }
-        Spark spark = Spark.fromMap(settings);
+        addEffect(when, Spark.fromMap(settings));
+    }
+
+    /**
+     * A ready-made effect of a few layers (see EffectPresets), optionally changed: ai.preset('attack',
+     * 'fire_slash') or ai.preset('attack', 'frost', [colors: ['#ffffff', '#ff80ff'], scale: 1.3, sound: '']).
+     */
+    public static void preset(String when, String name, java.util.Map<?, ?> changes) {
+        if (recorder == null) {
+            return;
+        }
+        String w = switch (when == null ? "" : when.trim().toLowerCase(Locale.ROOT)) {
+            case "hit", "land" -> "attack";
+            case "held", "worn" -> "idle";
+            default -> when == null ? "" : when.trim().toLowerCase(Locale.ROOT);
+        };
+        String kind = io.github.foredayner.aibnf.ai.build.EffectPresets.whenOf(name);
+        if (kind != null && !kind.equals(w)) {
+            throw new IllegalArgumentException("preset '" + name + "' is for '" + kind + "', not '" + when + "'");
+        }
+        for (Spark spark : io.github.foredayner.aibnf.ai.build.EffectPresets.build(name, changes)) {
+            addEffect(w, spark);
+        }
+    }
+
+    /** Bows: what the bow shoots (see Spark.Shot): an arrow-like thing with its own flight, or a beam. */
+    public static void shot(java.util.Map<?, ?> settings) {
+        if (recorder == null) {
+            return;
+        }
+        recorder.fx.shot = Spark.Shot.fromMap(settings);
+    }
+
+    private static void addEffect(String when, Spark spark) {
+        if (!spark.sound.isEmpty()
+            && !net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(net.minecraft.resources.ResourceLocation.withDefaultNamespace(spark.sound))) {
+            throw new IllegalArgumentException("effect: no vanilla sound '" + spark.sound + "'; use one like 'entity.blaze.shoot', "
+                + "'entity.lightning_bolt.thunder', 'block.amethyst_block.chime', 'entity.player.attack.sweep', 'item.trident.riptide_1'");
+        }
         String w = when == null ? "" : when.trim().toLowerCase(Locale.ROOT);
         switch (w) {
             case "attack", "hit", "land" -> {
-                if (recorder.fx.attack.size() < 3) {
+                if (recorder.fx.attack.size() < Spark.MAX_ATTACK) {
                     recorder.fx.attack.add(spark);
                 }
             }
             case "idle", "held", "worn" -> {
-                if (recorder.fx.idle.size() < 2) {
+                if (recorder.fx.idle.size() < Spark.MAX_IDLE) {
                     recorder.fx.idle.add(spark);
                 }
             }
@@ -513,7 +790,7 @@ public class MinecraftAI {
             return "uninitialized";
         }
 
-        int max = net.minecraft.util.Mth.clamp(toInt(maxDistance), 1, 16);
+        int max = Math.clamp(toInt(maxDistance), 1, 16);
         StringBuilder report = new StringBuilder();
         report.append("forwardScan max=").append(max).append(" facing=").append(getFacing()).append('\n');
 
@@ -535,8 +812,8 @@ public class MinecraftAI {
 
         int ix = toInt(x);
         int iz = toInt(z);
-        int iw = net.minecraft.util.Mth.clamp(toInt(width), 1, 15);
-        int il = net.minecraft.util.Mth.clamp(toInt(length), 1, 15);
+        int iw = Math.clamp(toInt(width), 1, 15);
+        int il = Math.clamp(toInt(length), 1, 15);
 
         StringBuilder report = new StringBuilder();
         report.append("areaScan origin=(").append(ix).append(",").append(iz).append(")")
@@ -628,6 +905,9 @@ public class MinecraftAI {
     }
 
     public static boolean isBlockAllowed(String blockName) {
+        if (io.github.foredayner.aibnf.ai.build.Paint.is(blockName)) {
+            return io.github.foredayner.aibnf.ai.build.Paint.parse(blockName) != null;
+        }
         return BlockCatalog.isAllowed(blockName);
     }
 
@@ -652,7 +932,7 @@ public class MinecraftAI {
         double w = Math.abs(toDouble(sx));
         double h = Math.abs(toDouble(sy));
         double l = Math.abs(toDouble(sz));
-        String block = normalizeBlockId(blockName);
+        String block = pieceMaterial(blockName);
         double cx = toDouble(x) + w / 2;
         BuildPlan.Part part = new BuildPlan.Part(block, cx, toDouble(y) + h / 2, toDouble(z) + l / 2, w, h, l,
             toDouble(yaw), toDouble(pitch), toDouble(roll));
@@ -663,6 +943,48 @@ public class MinecraftAI {
                 -part.yaw, part.pitch, -part.roll);
             twin.group = group == 0 ? 0 : mirrorGroup();
             recorder.parts.add(twin);
+        }
+    }
+
+    // Pixel art (equipment): pictures drawn as rows of palette letters, made of pieces.
+
+    public static void pixelArt(java.util.Map<?, ?> palette, List<?> rows) {
+        pixelArt(palette, rows, 0, 0, 0, 1.0 / 16, 0, 0, 0);
+    }
+
+    public static void pixelArt(java.util.Map<?, ?> palette, List<?> rows, Number x, Number y, Number z) {
+        pixelArt(palette, rows, x, y, z, 1.0 / 16, 0, 0, 0);
+    }
+
+    public static void pixelArt(java.util.Map<?, ?> palette, List<?> rows, Number x, Number y, Number z, Number pixelSize) {
+        pixelArt(palette, rows, x, y, z, pixelSize, 0, 0, 0);
+    }
+
+    /**
+     * A flat picture one pixel thick, like a vanilla item: in the X-Y plane facing -Z, its
+     * bottom-centre at (x, y, z), turned around that point by yaw, pitch and roll (degrees).
+     */
+    public static void pixelArt(java.util.Map<?, ?> palette, List<?> rows, Number x, Number y, Number z, Number pixelSize,
+                                Number yaw, Number pitch, Number roll) {
+        double p = toDouble(pixelSize);
+        if (!(p > 0.005 && p <= 1)) {
+            throw new IllegalArgumentException("pixelArt pixelSize must be 0.005-1 blocks (default 0.0625), got " + p);
+        }
+        double a = toDouble(yaw), b = toDouble(pitch), c = toDouble(roll);
+        for (io.github.foredayner.aibnf.ai.build.PixelArt.Piece piece : io.github.foredayner.aibnf.ai.build.PixelArt.sprite(palette, rows, p)) {
+            double[] at = io.github.foredayner.aibnf.ai.build.PixelArt.turn(new double[] { piece.cx(), piece.cy(), piece.cz() }, a, b, c);
+            addPart(piece.material(), toDouble(x) + at[0] - piece.sx() / 2, toDouble(y) + at[1] - piece.sy() / 2,
+                toDouble(z) + at[2] - piece.sz() / 2, piece.sx(), piece.sy(), piece.sz(), a, b, c);
+        }
+    }
+
+    /** A box (min corner + size) with a picture on each face given ([front: rows, left: rows, ...]). */
+    public static void pixelBox(java.util.Map<?, ?> palette, Number x, Number y, Number z, Number sx, Number sy, Number sz,
+                                java.util.Map<?, ?> faces) {
+        for (io.github.foredayner.aibnf.ai.build.PixelArt.Piece piece : io.github.foredayner.aibnf.ai.build.PixelArt.box(palette, toDouble(x), toDouble(y),
+            toDouble(z), Math.abs(toDouble(sx)), Math.abs(toDouble(sy)), Math.abs(toDouble(sz)), faces)) {
+            addPart(piece.material(), piece.cx() - piece.sx() / 2, piece.cy() - piece.sy() / 2, piece.cz() - piece.sz() / 2,
+                piece.sx(), piece.sy(), piece.sz());
         }
     }
 
@@ -686,33 +1008,111 @@ public class MinecraftAI {
         if (recorder == null || canvas == null || blockName == null || ForbiddenBlockRegistry.isForbidden(blockName)) {
             return;
         }
-        canvas.add(normalizeBlockId(blockName), shape, mirrorX, group, mirrorX != null && group != 0 ? mirrorGroup() : 0);
+        canvas.add(pieceMaterial(blockName), shape, mirrorX, group, mirrorX != null && group != 0 ? mirrorGroup() : 0);
+    }
+
+    /** Whether a round shape of this material is drawn smooth: solid colours ('#rrggbb'), not blocks or see-through paint. */
+    private static boolean smoothable(String blockName) {
+        if (recorder == null || blockName == null || !io.github.foredayner.aibnf.ai.build.Paint.is(blockName)) {
+            return false;
+        }
+        String paint = io.github.foredayner.aibnf.ai.build.Paint.parse(blockName);
+        return paint != null && io.github.foredayner.aibnf.ai.build.Paint.opacity(paint) >= 100;
+    }
+
+    /**
+     * A painted round shape as one smooth piece (drawn by the mod), centred on (x, y, z) with its
+     * size and turn; its mirrored twin too. False when the material is not a solid colour: then it
+     * is built of small boxes as before.
+     */
+    private static boolean smooth(String blockName, String shape, double x, double y, double z, double sx, double sy, double sz,
+                                  double taper, double yaw, double pitch) {
+        if (!smoothable(blockName) || ForbiddenBlockRegistry.isForbidden(blockName)) {
+            return false;
+        }
+        if (!(sx > 0 && sy > 0 && sz > 0)) {
+            return true; // nothing to draw
+        }
+        String paint = pieceMaterial(blockName);
+        BuildPlan.Part part = new BuildPlan.Part(paint, x, y, z, sx, sy, sz, yaw, pitch, 0);
+        part.shape = shape;
+        part.taper = Math.max(0, Math.min(1, taper));
+        part.group = group;
+        recorder.parts.add(part);
+        if (mirrorX != null && Math.abs(x - mirrorX) > 1e-6) {
+            BuildPlan.Part twin = new BuildPlan.Part(paint, 2 * mirrorX - x, y, z, sx, sy, sz, -yaw, pitch, 0);
+            twin.shape = shape;
+            twin.taper = part.taper;
+            twin.group = group != 0 ? mirrorGroup() : 0;
+            recorder.parts.add(twin);
+        }
+        return true;
+    }
+
+    /** What an object or equipment piece is made of: a block id, or a colour ('#rrggbb', see-through '#rrggbb/50'). */
+    private static String pieceMaterial(String blockName) {
+        if (io.github.foredayner.aibnf.ai.build.Paint.is(blockName)) {
+            String paint = io.github.foredayner.aibnf.ai.build.Paint.parse(blockName);
+            if (paint == null) {
+                throw new IllegalArgumentException("\"" + blockName + "\" is not a colour: " + io.github.foredayner.aibnf.ai.build.Paint.HELP);
+            }
+            return paint;
+        }
+        return normalizeBlockId(blockName);
+    }
+
+    /** Count a round piece (and its mirrored twin) for the round-piece limit. */
+    private static void round(double x) {
+        if (recorder != null) {
+            recorder.rounds += mirrorX != null && Math.abs(x - mirrorX) > 1e-6 ? 2 : 1;
+        }
     }
 
     /** Upright cylinder: centre (cx, cz), bottom at y. */
     public static void addCylinder(String blockName, Number cx, Number y, Number cz, Number radius, Number height) {
+        round(toDouble(cx));
         double r = toDouble(radius);
-        shape(blockName, ShapeCanvas.frustum(toDouble(cx), toDouble(y), toDouble(cz), r, r, toDouble(height)));
+        double h = toDouble(height);
+        if (smooth(blockName, "cylinder", toDouble(cx), toDouble(y) + h / 2, toDouble(cz), 2 * r, h, 2 * r, 1, 0, 0)) {
+            return;
+        }
+        shape(blockName, ShapeCanvas.frustum(toDouble(cx), toDouble(y), toDouble(cz), r, r, h));
     }
 
     /** Ball of radius r around (cx, cy, cz). */
     public static void addSphere(String blockName, Number cx, Number cy, Number cz, Number radius) {
+        round(toDouble(cx));
         double r = toDouble(radius);
+        if (smooth(blockName, "sphere", toDouble(cx), toDouble(cy), toDouble(cz), 2 * r, 2 * r, 2 * r, 1, 0, 0)) {
+            return;
+        }
         shape(blockName, ShapeCanvas.ellipsoid(toDouble(cx), toDouble(cy), toDouble(cz), r, r, r));
     }
 
     public static void addEllipsoid(String blockName, Number cx, Number cy, Number cz, Number rx, Number ry, Number rz) {
+        round(toDouble(cx));
+        if (smooth(blockName, "sphere", toDouble(cx), toDouble(cy), toDouble(cz), 2 * toDouble(rx), 2 * toDouble(ry), 2 * toDouble(rz), 1, 0, 0)) {
+            return;
+        }
         shape(blockName, ShapeCanvas.ellipsoid(toDouble(cx), toDouble(cy), toDouble(cz), toDouble(rx), toDouble(ry), toDouble(rz)));
     }
 
     /** Upright cone, point on top. */
     public static void addCone(String blockName, Number cx, Number y, Number cz, Number radius, Number height) {
-        shape(blockName, ShapeCanvas.frustum(toDouble(cx), toDouble(y), toDouble(cz), toDouble(radius), 0, toDouble(height)));
+        addCone(blockName, cx, y, cz, radius, 0, height);
     }
 
     /** Upright cut cone: bottom radius, top radius. */
     public static void addCone(String blockName, Number cx, Number y, Number cz, Number bottomRadius, Number topRadius, Number height) {
-        shape(blockName, ShapeCanvas.frustum(toDouble(cx), toDouble(y), toDouble(cz), toDouble(bottomRadius), toDouble(topRadius), toDouble(height)));
+        round(toDouble(cx));
+        double r1 = toDouble(bottomRadius), r2 = toDouble(topRadius), h = toDouble(height);
+        double big = Math.max(r1, r2);
+        // Wider at the top: the same cone turned upside down.
+        if (big > 0 && smooth(blockName, "cone", toDouble(cx), toDouble(y) + h / 2, toDouble(cz), 2 * big, Math.abs(h), 2 * big,
+            Math.min(r1, r2) / big, 0, (r2 > r1) != (h < 0) ? 180 : 0)) {
+            return;
+        }
+        shape(blockName, ShapeCanvas.frustum(toDouble(cx), toDouble(y), toDouble(cz), r1, r2, h));
     }
 
     public static void addCapsule(String blockName, Number x1, Number y1, Number z1, Number x2, Number y2, Number z2, Number radius) {
@@ -722,6 +1122,32 @@ public class MinecraftAI {
     /** Rounded rod from (x1,y1,z1) with radius r1 to (x2,y2,z2) with radius r2. */
     public static void addCapsule(String blockName, Number x1, Number y1, Number z1, Number x2, Number y2, Number z2,
                                   Number r1, Number r2) {
+        round((toDouble(x1) + toDouble(x2)) / 2);
+        if (smoothable(blockName)) {
+            // Smooth: a rod (a cylinder, or a cut cone when the ends differ) and a ball at each end.
+            double ax = toDouble(x1), ay = toDouble(y1), az = toDouble(z1), bx = toDouble(x2), by = toDouble(y2), bz = toDouble(z2);
+            double ra = toDouble(r1), rb = toDouble(r2);
+            if (rb > ra) {
+                double t;
+                t = ax; ax = bx; bx = t;
+                t = ay; ay = by; by = t;
+                t = az; az = bz; bz = t;
+                t = ra; ra = rb; rb = t;
+            }
+            double dx = bx - ax, dy = by - ay, dz = bz - az;
+            double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (len > 1e-6 && ra > 0) {
+                double pitch = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dy / len))));
+                double yaw = Math.toDegrees(Math.atan2(dx, dz));
+                smooth(blockName, ra == rb ? "cylinder" : "cone", (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 2 * ra, len, 2 * ra,
+                    rb / ra, yaw, pitch);
+            }
+            smooth(blockName, "sphere", ax, ay, az, 2 * ra, 2 * ra, 2 * ra, 1, 0, 0);
+            if (rb > 0) {
+                smooth(blockName, "sphere", bx, by, bz, 2 * rb, 2 * rb, 2 * rb, 1, 0, 0);
+            }
+            return;
+        }
         List<double[]> points = List.of(
             new double[] { toDouble(x1), toDouble(y1), toDouble(z1) },
             new double[] { toDouble(x2), toDouble(y2), toDouble(z2) });
@@ -734,6 +1160,7 @@ public class MinecraftAI {
 
     /** Smooth curve through 2-16 points [[x,y,z], ...], radius r1 at the start to r2 at the end. */
     public static void addTube(String blockName, List<?> points, Number r1, Number r2) {
+        round(points != null && !points.isEmpty() && points.get(0) instanceof List<?> p0 && !p0.isEmpty() ? toDouble((Number) p0.get(0)) : 0);
         List<double[]> list = new ArrayList<>();
         if (points != null) {
             for (Object o : points) {
@@ -789,6 +1216,16 @@ public class MinecraftAI {
      *              pushed into the ground would draw its part black.
      */
     static String summonCommand(BuildPlan.Part part, BlockPos at, int turns, String tag, double floor) {
+        return summonCommand(part, at, turns, tag, floor, List.of());
+    }
+
+    /** Same, with more tags on the entity (e.g. the building a library prop belongs to, so removing the building removes it). */
+    static String summonCommand(BuildPlan.Part part, BlockPos at, int turns, String tag, double floor, List<String> extraTags) {
+        StringBuilder more = new StringBuilder();
+        for (String t : extraTags) {
+            more.append("\",\"").append(t);
+        }
+        tag = tag + more;
         double cx = part.x;
         double cz = part.z;
         for (int i = 0; i < Math.floorMod(turns, 4); i++) {
@@ -802,7 +1239,8 @@ public class MinecraftAI {
             .rotateX((float) Math.toRadians(part.pitch))
             .rotateZ((float) Math.toRadians(part.roll));
         Vector3f half = q.transform(new Vector3f((float) part.sx / 2, (float) part.sy / 2, (float) part.sz / 2));
-        String block = rotateBlockState(part.block, turns);
+        boolean paint = io.github.foredayner.aibnf.ai.build.Paint.valid(part.block);
+        String block = paint ? part.block : rotateBlockState(part.block, turns);
         // The game hides a display entity when its culling box (width x height, standing on the
         // entity position) is off screen; the default box is empty, so a big part would vanish
         // as soon as its centre left the screen. Stand the entity at the bottom of a box that
@@ -812,6 +1250,29 @@ public class MinecraftAI {
         double base = Math.min(part.y, Math.max(part.y - r, floor));
         double drop = part.y - base;
         double boxH = part.y + r - base;
+        if (paint && part.shape != null) {
+            // A smooth round piece: the mod's own display item, which draws the shape (sphere, cylinder, cone).
+            return String.format(Locale.ROOT,
+                "summon minecraft:item_display %.4f %.4f %.4f {item:{id:\"aibuildassistantnf:smooth\",count:1,components:{"
+                    + "\"minecraft:dyed_color\":{rgb:%d},\"minecraft:custom_data\":{aib_shape:\"%s\",aib_taper:%.4ff}}},"
+                    + "transformation:{left_rotation:[%.6ff,%.6ff,%.6ff,%.6ff],"
+                    + "right_rotation:[0f,0f,0f,1f],translation:[0f,%.4ff,0f],scale:[%.4ff,%.4ff,%.4ff]},"
+                    + "width:%.4ff,height:%.4ff,Tags:[\"aib\",\"%s\"]}",
+                at.getX() + cx, at.getY() + base, at.getZ() + cz, io.github.foredayner.aibnf.ai.build.Paint.rgb(part.block), part.shape, part.taper,
+                q.x, q.y, q.z, q.w, drop, part.sx, part.sy, part.sz, 2 * r, boxH, tag);
+        }
+        if (paint) {
+            // A painted piece: an item display of a white cube dyed in its colour (the item's
+            // texture carries the opacity). Its model is centred on the entity, not cornered.
+            return String.format(Locale.ROOT,
+                "summon minecraft:item_display %.4f %.4f %.4f {item:{id:\"%s\",count:1,components:{\"minecraft:dyed_color\":{rgb:%d}}},"
+                    + "transformation:{left_rotation:[%.6ff,%.6ff,%.6ff,%.6ff],"
+                    + "right_rotation:[0f,0f,0f,1f],translation:[0f,%.4ff,0f],scale:[%.4ff,%.4ff,%.4ff]},"
+                    + "width:%.4ff,height:%.4ff,Tags:[\"aib\",\"%s\"]}",
+                at.getX() + cx, at.getY() + base, at.getZ() + cz, io.github.foredayner.aibnf.ai.build.Paint.itemId(part.block),
+                io.github.foredayner.aibnf.ai.build.Paint.rgb(part.block),
+                q.x, q.y, q.z, q.w, drop, part.sx, part.sy, part.sz, 2 * r, boxH, tag);
+        }
         return String.format(Locale.ROOT,
             "summon minecraft:block_display %.4f %.4f %.4f {block_state:%s,transformation:{left_rotation:[%.6ff,%.6ff,%.6ff,%.6ff],"
                 + "right_rotation:[0f,0f,0f,1f],translation:[%.4ff,%.4ff,%.4ff],scale:[%.4ff,%.4ff,%.4ff]},"
@@ -878,17 +1339,24 @@ public class MinecraftAI {
         for (String t : extraTags) {
             extra.append(",\"").append(t).append('"');
         }
+        // A curtain and the like: the boxes are hit and mined but walked through.
+        String pass = extraTags.contains(PASS_TAG) ? "," + io.github.foredayner.aibnf.content.SolidHitboxEntity.PASS_KEY + ":1b" : "";
         List<String> out = new ArrayList<>();
         for (int i = 0; i < squares.size(); i++) {
             double[] s = squares.get(i); // {centreX, bottomY, centreZ, width, height}
             boolean primary = i == 0;
             out.add(String.format(Locale.ROOT,
-                "summon %s %.4f %.4f %.4f {width:%.4ff,height:%.4ff,response:1b,Tags:[\"aib\",\"aib_box\",\"%s\"%s%s]%s}",
-                HITBOX_ID, at.getX() + s[0], at.getY() + s[1], at.getZ() + s[2], s[3], s[4], tag,
+                "summon %s %.4f %.4f %.4f {width:%.4ff,height:%.4ff,response:1b%s,Tags:[\"aib\",\"aib_box\",\"%s\"%s%s]%s}",
+                HITBOX_ID, at.getX() + s[0], at.getY() + s[1], at.getZ() + s[2], s[3], s[4], pass, tag,
                 primary ? ",\"aib_obj\"" : "", extra, primary ? ",CustomName:'" + snbt + "'" : ""));
         }
         return out;
     }
+
+    /** Extra tag for an object whose hitboxes players walk through (a curtain). */
+    public static final String PASS_TAG = "aib_pass";
+    /** Tag on a library prop's hitboxes: aibprop_<id>, so mining it gives that prop back. */
+    public static final String PROP_TAG = "aibprop_";
 
     /** Id of the solid hitbox entity (registered in AibContent). */
     public static final String HITBOX_ID = "aibuildassistantnf:hitbox";
@@ -1018,13 +1486,27 @@ public class MinecraftAI {
     }
 
     private static int executePlan(BuildPlan plan, BlockPos at, int turns, String tag, String title, List<String> extraTags,
-                                   java.util.function.Consumer<String> runner, java.util.UUID owner) {
+                                   java.util.function.Consumer<String> run, java.util.UUID owner) {
         int count = 0;
+        boolean object = !plan.parts.isEmpty() && tag != null;
+        // An object removed while it is still being placed: its remaining commands are skipped.
+        java.util.function.Consumer<String> runner = object
+            ? command -> {
+                if (!io.github.foredayner.aibnf.ai.build.ObjectBuilds.cancelled(tag)) {
+                    run.accept(command);
+                }
+            }
+            : run;
+        if (object) {
+            io.github.foredayner.aibnf.ai.build.ObjectBuilds.start(tag);
+        }
+        boolean hasHitboxes = false;
         if (!plan.parts.isEmpty()) {
             List<String> hitboxes = hitboxCommands(plan, at, turns, tag, title, extraTags);
+            hasHitboxes = !hitboxes.isEmpty();
             BuildTaskQueue.enqueue(owner, () -> hitboxes.forEach(runner));
         }
-        for (BuildPlan.Op op : plan.ops) {
+        for (BuildPlan.Op op : io.github.foredayner.aibnf.ai.build.DoubleBlocks.complete(plan.ops)) { // doors, beds and tall plants whole
             int[] a = BuildPlan.rotate(op.x1, op.z1, turns);
             int[] b = BuildPlan.rotate(op.x2, op.z2, turns);
             String block = rotateBlockState(op.block, turns);
@@ -1039,17 +1521,77 @@ public class MinecraftAI {
         List<String> batch = new ArrayList<>();
         double floor = plan.parts.isEmpty() ? 0 : plan.partBounds()[1];
         for (BuildPlan.Part part : plan.parts) {
-            batch.add(summonCommand(part, at, turns, tag, floor));
+            batch.add(summonCommand(part, at, turns, tag, floor, extraTags));
             count++;
             if (batch.size() == 8) {
-                List<String> run = List.copyOf(batch);
-                BuildTaskQueue.enqueue(owner, () -> run.forEach(runner));
+                List<String> part8 = List.copyOf(batch);
+                BuildTaskQueue.enqueue(owner, () -> part8.forEach(runner));
                 batch.clear();
             }
         }
         if (!batch.isEmpty()) {
-            List<String> run = List.copyOf(batch);
-            BuildTaskQueue.enqueue(owner, () -> run.forEach(runner));
+            List<String> last = List.copyOf(batch);
+            BuildTaskQueue.enqueue(owner, () -> last.forEach(runner));
+        }
+        if (object) {
+            // Done: it may be mined now. If its hitboxes are gone (removed some other way), take away
+            // whatever parts were left so nothing stays that cannot be mined or deleted.
+            String cleanup = "execute unless entity @e[tag=aib_box,tag=" + tag + "] run kill @e[tag=" + tag + "]";
+            boolean check = hasHitboxes;
+            BuildTaskQueue.enqueue(owner, () -> {
+                io.github.foredayner.aibnf.ai.build.ObjectBuilds.finish(tag);
+                if (check) {
+                    run.accept(cleanup);
+                }
+            });
+        }
+        count += placeProps(plan, at, turns, tag, run, owner);
+        return count;
+    }
+
+    /**
+     * The building's library props, after its blocks: each one its own object (its own tag, so it
+     * can be removed alone, plus the building's tag, so removing the building removes it), with a
+     * hidden light block where it gives light.
+     */
+    private static int placeProps(BuildPlan plan, BlockPos at, int turns, String tag, java.util.function.Consumer<String> run,
+                                  java.util.UUID owner) {
+        if (plan.props == null || plan.props.isEmpty()) {
+            return 0;
+        }
+        String base = tag == null ? "aib_b" + Long.toString(System.currentTimeMillis(), 36) : tag;
+        int count = 0;
+        for (int i = 0; i < plan.props.size(); i++) {
+            BuildPlan.Prop prop = plan.props.get(i);
+            io.github.foredayner.aibnf.ai.build.PropLibrary.Placed placed;
+            try {
+                placed = io.github.foredayner.aibnf.ai.build.PropLibrary.place(prop);
+            } catch (RuntimeException exception) {
+                System.out.println("[ERROR] Prop " + prop.id + " could not be placed: " + exception.getMessage());
+                continue;
+            }
+            if (placed == null) {
+                continue;
+            }
+            String propTag = "aib_prop_" + Integer.toHexString(base.hashCode()) + "_" + i;
+            // Its own tag; the building's (removing the building removes it); which prop (mined, it comes back as that prop).
+            List<String> tags = new ArrayList<>();
+            if (tag != null) {
+                tags.add(tag);
+            }
+            tags.add(PROP_TAG + placed.id());
+            if (placed.pass()) {
+                tags.add(PASS_TAG);
+            }
+            count += executePlan(placed.plan(), at, turns, propTag, placed.name(), tags, run, owner);
+            if (placed.light() != null) {
+                int[] l = placed.light();
+                int[] r = BuildPlan.rotate(l[0], l[2], turns);
+                String command = "setblock " + (at.getX() + r[0]) + " " + (at.getY() + l[1]) + " " + (at.getZ() + r[1])
+                    + " minecraft:light[level=" + l[3] + "] keep";
+                BuildTaskQueue.enqueue(owner, () -> run.accept(command));
+                count++;
+            }
         }
         return count;
     }
@@ -1060,6 +1602,11 @@ public class MinecraftAI {
     }
 
     /** Turn stairs, doors, logs... with the structure. Unknown or stateless blocks pass through. */
+    /** A block state written as text, turned by quarter turns clockwise (stairs, doors... face the new way). */
+    public static String turnBlockState(String block, int turns) {
+        return rotateBlockState(block, turns);
+    }
+
     static String rotateBlockState(String block, int turns) {
         int t = Math.floorMod(turns, 4);
         if (t == 0 || block == null) {
@@ -1134,7 +1681,7 @@ public class MinecraftAI {
         String id = normalizeBlockId(blockName);
         
         try {
-            Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation(id));
+            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
             if (block == Blocks.AIR && !id.equals("minecraft:air") && !id.equals("air")) {
                 return Blocks.STONE;
             }

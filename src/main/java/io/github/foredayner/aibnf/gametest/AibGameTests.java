@@ -3,8 +3,8 @@ package io.github.foredayner.aibnf.gametest;
 import io.github.foredayner.aibnf.ai.build.BuildPlan;
 import io.github.foredayner.aibnf.ai.build.BuildRecord;
 import io.github.foredayner.aibnf.ai.build.UndoService;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,33 +27,7 @@ import net.minecraft.world.phys.AABB;
 @PrefixGameTestTemplate(false)
 public class AibGameTests {
 
-    /** An empty 16 x 8 x 16 area (data/aibuildassistantnf/structures/empty.nbt). */
     private static final String EMPTY_STRUCTURE = "empty";
-
-    /**
-     * A creative test player that joins the server like a real one. Vanilla 1.20.1's own mock
-     * player has no network channel, which Forge's join code needs, so it gets an in-memory one.
-     */
-    static ServerPlayer mockPlayer(GameTestHelper context) {
-        ServerLevel level = context.getLevel();
-        ServerPlayer player = new ServerPlayer(level.getServer(), level,
-            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-mock-player")) {
-            @Override
-            public boolean isSpectator() {
-                return false;
-            }
-
-            @Override
-            public boolean isCreative() {
-                return true;
-            }
-        };
-        net.minecraft.network.Connection connection = new net.minecraft.network.Connection(
-            net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-        new io.netty.channel.embedded.EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player);
-        return player;
-    }
 
     private static void check(boolean ok, String message) {
         if (!ok) {
@@ -62,7 +36,7 @@ public class AibGameTests {
     }
 
     private static ServerPlayer opPlayer(GameTestHelper context, BlockPos at, float yaw) {
-        ServerPlayer player = mockPlayer(context);
+        ServerPlayer player = context.makeMockServerPlayerInLevel();
         // The GameTest server gives new operators level 0; set level 4 directly.
         player.getServer().getPlayerList().getOps().add(
             new net.minecraft.server.players.ServerOpListEntry(player.getGameProfile(), 4, false));
@@ -74,8 +48,249 @@ public class AibGameTests {
         "ai.placeBox(0, 0, -4, 3, 2, 3, 'stone_bricks')\n"
             + "ai.placeBlock(1, 2, -3, 'oak_stairs[facing=north]')\n";
 
+    /** Every library prop runs, is made of pieces only, and fits the blocks it says it takes. */
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void dryRunPlacesNothingThenBuildThenUndo(GameTestHelper context) {
+    public void randomDamageRollsEveryHit(GameTestHelper context) {
+        var world = context.getLevel();
+        var attacker = context.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, 1, 2, 1);
+        var target = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, 3, 2, 3);
+        attacker.setNoAi(true);
+        target.setNoAi(true);
+        net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK);
+        net.minecraft.nbt.CompoundTag nbt = new net.minecraft.nbt.CompoundTag();
+        nbt.putString(io.github.foredayner.aibnf.ai.build.GearEffects.KEY, "{\"randomDamage\":true,\"damageNumbers\":true}");
+        sword.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(nbt));
+        attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        check(io.github.foredayner.aibnf.ai.build.GearEffects.of(sword).randomDamage, "the stick has random damage");
+        java.util.Set<Integer> seen = new java.util.TreeSet<>();
+        for (int i = 0; i < 60; i++) {
+            target.setHealth(target.getMaxHealth());
+            target.invulnerableTime = 0;
+            float before = target.getHealth();
+            target.hurt(world.damageSources().mobAttack(attacker), 9f);
+            float taken = before - target.getHealth();
+            int roll = Math.round(taken);
+            check(Math.abs(taken - roll) < 0.01 && roll >= 0 && roll <= 9, "a hit of 9 does a whole 0-9: " + taken);
+            seen.add(roll);
+        }
+        check(seen.size() >= 5, "the rolls vary: " + seen);
+        // A hit with an ordinary stick is not rolled.
+        attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+        target.setHealth(target.getMaxHealth());
+        target.invulnerableTime = 0;
+        target.hurt(world.damageSources().mobAttack(attacker), 9f);
+        check(Math.abs(target.getMaxHealth() - target.getHealth() - 9f) < 0.01, "a plain hit does all its damage");
+        context.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void everyLibraryPropFitsItsBlocks(GameTestHelper context) {
+        var all = io.github.foredayner.aibnf.ai.build.PropLibrary.all();
+        check(all.size() >= 21, "the library's props, got " + all.size());
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("1920s").size() == 10, "ten 1920s props");
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("joseon").size() == 10, "ten Joseon props");
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("medieval").size() == 10, "ten medieval props");
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("postwar").size() == 10, "ten postwar props");
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("contemporary_west").size() == 5, "five western props of today");
+        check(io.github.foredayner.aibnf.ai.build.PropLibrary.all("contemporary_east").size() == 7, "seven Korean props of today");
+        for (var def : all) {
+            BuildPlan plan = io.github.foredayner.aibnf.ai.build.PropLibrary.plan(def);
+            check(plan.ops.isEmpty() && !plan.parts.isEmpty(), def.id() + ": pieces only");
+            check(plan.parts.size() <= 150, def.id() + ": at most 150 pieces, got " + plan.parts.size());
+            double[] b = plan.partBounds();
+            check(b[3] - b[0] <= def.w() + 0.15, def.id() + String.format(": %.2f wide for %d blocks", b[3] - b[0], def.w()));
+            check(b[5] - b[2] <= def.d() + 0.05, def.id() + String.format(": %.2f deep for %d block", b[5] - b[2], def.d()));
+            check(b[5] <= 0.05 && b[1] >= -0.01 && b[4] <= 2.6, def.id() + ": back at z = 0, between the floor and 2.6 up: "
+                + java.util.Arrays.toString(b));
+        }
+        context.succeed();
+    }
+
+    /** Props come with the building, each removable on its own, and go when the building goes. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void buildingPropsArePlacedAndRemoved(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        String script = "ai.placeFloor(0, -1, 0, 6, 5, 'stone')\n"
+            + "ai.placeWall(0, 0, 4, 3, 6, 'x', 'stone')\n"
+            + "ai.prop('sofa', 0, 0, 3, 'north')\n"
+            + "ai.prop('floor_lamp', 4, 0, 3, 'north')\n";
+        BuildPlan plan = Demo.plan(world, origin, player, script);
+        check(plan.props.size() == 2, "two props recorded, got " + plan.props.size());
+        BuildRecord record = Demo.place(player, origin, plan, 0, "room");
+        String tag = "aib_" + record.id;
+        AABB area = new AABB(origin).inflate(8);
+        context.runAfterDelay(5, () -> {
+            var parts = world.getEntities(EntityType.BLOCK_DISPLAY, area, e -> e.getTags().contains(tag)).size()
+                + world.getEntities(EntityType.ITEM_DISPLAY, area, e -> e.getTags().contains(tag)).size();
+            check(parts > 20, "the props' pieces carry the building's tag, got " + parts);
+            var boxes = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area,
+                e -> e.getTags().contains(tag) && e.getTags().contains("aib_obj"));
+            check(boxes.size() == 2, "each prop is its own object, got " + boxes.size());
+            check(world.getBlockState(origin.offset(4, 1, 3)).is(Blocks.LIGHT), "the lamp's light is above its foot");
+            // The sofa stands in x 0..2 with its back against the wall at z = 4.
+            var sofa = boxes.stream().filter(e -> "소파".equals(e.getCustomName().getString())).findFirst().orElseThrow();
+            String sofaTag = io.github.foredayner.aibnf.ai.build.ObjectService.objectTag(sofa);
+            check(sofaTag != null && sofaTag.startsWith("aib_prop_"), "the sofa's own tag: " + sofaTag);
+            var sofaParts = world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, area, e -> e.getTags().contains(sofaTag));
+            for (var e : sofaParts) {
+                double x = e.getX() - origin.getX(), z = e.getZ() - origin.getZ();
+                check(x > -0.1 && x < 3.1 && z > 2.9 && z < 4.1, "sofa piece in its blocks: " + x + ", " + z);
+            }
+            io.github.foredayner.aibnf.ai.build.ObjectService.removeByEntity(player, sofa.getId());
+            context.runAfterDelay(2, () -> {
+                check(world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, area, e -> e.getTags().contains(sofaTag)).isEmpty(),
+                    "the sofa alone was removed");
+                check(world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area,
+                    e -> e.getTags().contains(tag)).size() > 0, "the lamp stays");
+                io.github.foredayner.aibnf.api.AiBuildApi.removeTagged(world, tag);
+                context.runAfterDelay(2, () -> {
+                    check(world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, area, e -> e.getTags().contains(tag)).isEmpty(),
+                        "removing the building removes its props");
+                    context.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * Presets by hand: a curtain clicked on a 2 x 2 window covers it from its lowest pane and is walked
+     * through; a lamp set on the floor lights it; mined, each comes back as its preset and the light goes.
+     */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 400)
+    public void presetsAreSetByHandAndMinedBack(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        for (int x = 0; x < 5; x++) {
+            world.setBlockAndUpdate(origin.offset(x, -1, 2), Blocks.STONE.defaultBlockState());
+            for (int y = 0; y < 4; y++) {
+                boolean pane = (x == 1 || x == 2) && (y == 1 || y == 2);
+                world.setBlockAndUpdate(origin.offset(x, y, 4), pane ? Blocks.GLASS.defaultBlockState() : Blocks.STONE.defaultBlockState());
+            }
+        }
+        var curtainDef = io.github.foredayner.aibnf.ai.build.PropLibrary.get("curtain");
+        var lampDef = io.github.foredayner.aibnf.ai.build.PropLibrary.get("floor_lamp");
+        BlockPos pane = origin.offset(2, 2, 4); // the upper right pane, clicked from the room (its north face)
+        check(io.github.foredayner.aibnf.ai.build.ObjectItems.useProp(player, io.github.foredayner.aibnf.ai.build.ObjectItems.propStack(curtainDef), pane,
+            net.minecraft.core.Direction.NORTH, net.minecraft.world.phys.Vec3.atCenterOf(pane)), "the curtain goes on the window");
+        check(!io.github.foredayner.aibnf.ai.build.ObjectItems.useProp(player, io.github.foredayner.aibnf.ai.build.ObjectItems.propStack(lampDef), pane,
+            net.minecraft.core.Direction.NORTH, net.minecraft.world.phys.Vec3.atCenterOf(pane)), "a lamp does not go on a wall");
+        BlockPos floor = origin.offset(4, -1, 2);
+        check(io.github.foredayner.aibnf.ai.build.ObjectItems.useProp(player, io.github.foredayner.aibnf.ai.build.ObjectItems.propStack(lampDef), floor,
+            net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5, 0)), "the lamp goes on the floor");
+        AABB area = new AABB(origin).inflate(8);
+        // Placing shares the server's queue with the other tests: give it time.
+        context.runAfterDelay(200, () -> {
+            var curtain = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area,
+                e -> e.getTags().contains(io.github.foredayner.aibnf.ai.api.MinecraftAI.PROP_TAG + "curtain"));
+            check(!curtain.isEmpty(), "the curtain has hitboxes");
+            for (var box : curtain) {
+                check(box.passable() && !box.canBeCollidedWith(), "the curtain is walked through");
+            }
+            String tag = io.github.foredayner.aibnf.ai.build.ObjectService.objectTag(curtain.get(0));
+            java.util.List<net.minecraft.world.entity.Entity> pieces = new java.util.ArrayList<>(
+                world.getEntities(EntityType.BLOCK_DISPLAY, area, e -> e.getTags().contains(tag)));
+            pieces.addAll(world.getEntities(EntityType.ITEM_DISPLAY, area, e -> e.getTags().contains(tag))); // painted
+            check(!pieces.isEmpty(), "the curtain's pieces");
+            for (var e : pieces) {
+                double x = e.getX() - origin.getX(), y = e.getY() - origin.getY(), z = e.getZ() - origin.getZ();
+                check(x > 0.9 && x < 3.1 && y > 0.9 && y < 3.2 && z > 3.5 && z < 4.05, "curtain piece over the window: " + x + ", " + y + ", " + z);
+            }
+            var lamp = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area,
+                e -> e.getTags().contains(io.github.foredayner.aibnf.ai.api.MinecraftAI.PROP_TAG + "floor_lamp"));
+            check(!lamp.isEmpty() && lamp.get(0).canBeCollidedWith(), "the lamp is solid");
+            check(world.getBlockState(origin.offset(4, 1, 2)).is(Blocks.LIGHT), "the lamp lights its block");
+            io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(player, curtain.get(0).getId(), true);
+            io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(player, lamp.get(0).getId(), true);
+            context.runAfterDelay(2, () -> {
+                check(world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, area,
+                    e -> e.getTags().contains(io.github.foredayner.aibnf.ai.api.MinecraftAI.PROP_TAG + "curtain")).isEmpty(), "the curtain is mined");
+                check(!world.getBlockState(origin.offset(4, 1, 2)).is(Blocks.LIGHT), "the lamp's light went with it");
+                var drops = world.getEntities(EntityType.ITEM, area, e -> true);
+                check(drops.stream().anyMatch(e -> io.github.foredayner.aibnf.ai.build.ObjectItems.propOf(e.getItem()) == curtainDef), "the curtain item comes back");
+                check(drops.stream().anyMatch(e -> io.github.foredayner.aibnf.ai.build.ObjectItems.propOf(e.getItem()) == lampDef), "the lamp item comes back");
+                context.succeed();
+            });
+        });
+    }
+
+    /** Props in a block or of another period are taken out; an empty inside gets its period's basics along the walls. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void propsAreCheckedAndEmptyRoomsFurnished(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 180f);
+        String shell = "ai.placeBox(0, 0, -9, 9, 6, 9, 'stone_bricks')\n"
+            + "ai.placeBlock(4, 1, -1, 'oak_door[facing=south]')\n";
+        BuildPlan a = Demo.plan(world, origin, player, shell
+            + "ai.prop('sofa', 1, 1, -1, 'north')\n"          // in the front wall
+            + "ai.prop('armchair', 1, 1, -8, 'south')\n"      // fine: its back on the back wall
+            + "ai.prop('gramophone', 5, 1, -8, 'south')\n");  // a 1920s prop in a contemporary house
+        var notes = io.github.foredayner.aibnf.ai.build.PropFitter.fit(a, "contemporary", false, null);
+        check(a.props.size() == 1 && "armchair".equals(a.props.get(0).id), "only the armchair stays: " + notes);
+        BuildPlan b = Demo.plan(world, origin, player, shell);
+        b.props.clear();
+        io.github.foredayner.aibnf.ai.build.PropFitter.fit(b, "1920s", true, null);
+        check(b.props.size() >= 2, "an empty 1920s inside is furnished: " + b.props.size());
+        // Korea today: its own basics (low table, cushions), not the shared armchair.
+        BuildPlan east = Demo.plan(world, origin, player, shell);
+        io.github.foredayner.aibnf.ai.build.PropFitter.fit(east, "contemporary,contemporary_east", true, null);
+        check(!east.props.isEmpty() && east.props.stream().allMatch(p -> p.id.equals("low_table") || p.id.equals("floor_cushion")),
+            "Korean basics: " + east.props.stream().map(p -> p.id).toList());
+        // Joseon: a folding screen goes in even when the AI furnished the room with something else.
+        BuildPlan joseon = Demo.plan(world, origin, player, shell + "ai.prop('deungjan', 2, 1, -5, 'north')\n");
+        io.github.foredayner.aibnf.ai.build.PropFitter.fit(joseon, "joseon", true, null);
+        check(joseon.props.stream().anyMatch(p -> p.id.equals("byeongpung")), "a 병풍 is set: "
+            + joseon.props.stream().map(p -> p.id).toList());
+        check(joseon.props.stream().anyMatch(p -> p.id.equals("deungjan")), "the AI's lamp stays");
+        for (BuildPlan.Prop p : b.props) {
+            var def = io.github.foredayner.aibnf.ai.build.PropLibrary.get(p.id);
+            check(def != null && "1920s".equals(def.era()) && def.fill(), "a 1920s basic: " + p.id);
+            check(p.x >= 1 && p.x <= 7 && p.z >= -8 && p.z <= -2 && p.y == 1, "inside, on the floor: " + p.x + "," + p.y + "," + p.z);
+        }
+        context.succeed();
+    }
+
+    /** The building parts set stairs, doors and shutters the right way round. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void buildingHelpersPlaceTheirParts(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        String script = "ai.wallMix(0, 0, 0, 3, 5, 'x', ['stone_bricks': 50, 'cobblestone': 50])\n"
+            + "ai.door(2, 0, 0, 'north', 'spruce')\n"
+            + "ai.window(0, 1, 0, 1, 1, 'north', 'spruce')\n"
+            + "ai.roofGable(0, 4, 2, 5, 3, 'dark_oak', 'x', 'spruce_planks')\n";
+        BuildPlan plan = Demo.plan(world, origin, player, script);
+        Demo.place(player, origin, plan, 0, "parts");
+        context.runAfterDelay(5, () -> {
+            check(world.getBlockState(origin.offset(2, 0, 0)).is(Blocks.SPRUCE_DOOR), "door lower half");
+            check(world.getBlockState(origin.offset(2, 1, 0)).is(Blocks.SPRUCE_DOOR), "door upper half");
+            check(world.getBlockState(origin.offset(0, 1, 0)).is(Blocks.GLASS_PANE), "window pane");
+            check(world.getBlockState(origin.offset(0, 0, -1)).is(Blocks.SPRUCE_SLAB), "sill outside (north)");
+            BlockState low = world.getBlockState(origin.offset(1, 4, 1));
+            check(low.is(Blocks.DARK_OAK_STAIRS) && low.getValue(StairBlock.FACING) == Direction.SOUTH, "north eave climbs south: " + low);
+            BlockState high = world.getBlockState(origin.offset(1, 4, 5));
+            check(high.is(Blocks.DARK_OAK_STAIRS) && high.getValue(StairBlock.FACING) == Direction.NORTH, "south eave climbs north: " + high);
+            check(world.getBlockState(origin.offset(1, 6, 3)).is(Blocks.DARK_OAK_SLAB), "slab ridge");
+            check(world.getBlockState(origin.offset(0, 5, 3)).is(Blocks.SPRUCE_PLANKS), "gable end filled");
+            int stone = 0, cobble = 0;
+            for (int x = 0; x < 5; x++) {
+                for (int y = 0; y < 3; y++) {
+                    BlockState s = world.getBlockState(origin.offset(x, y, 0));
+                    stone += s.is(Blocks.STONE_BRICKS) ? 1 : 0;
+                    cobble += s.is(Blocks.COBBLESTONE) ? 1 : 0;
+                }
+            }
+            check(stone > 0 && cobble > 0, "the wall mixes both blocks: " + stone + " / " + cobble);
+            context.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void dryRunPlacesNothingThenBuildThenUndo(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(3, 1, 7));
         ServerPlayer player = opPlayer(context, origin, 180f); // facing north
@@ -96,7 +311,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void savedBuildTurnsWithThePlayer(GameTestHelper context) {
+    public void savedBuildTurnsWithThePlayer(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(3, 1, 3));
         ServerPlayer player = opPlayer(context, origin, 180f);
@@ -115,7 +330,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void objectsAreDisplayEntitiesAndUndoRemovesThem(GameTestHelper context) {
+    public void objectsAreDisplayEntitiesAndUndoRemovesThem(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
         ServerPlayer player = opPlayer(context, origin, 0f);
@@ -150,8 +365,45 @@ public class AibGameTests {
         });
     }
 
+    /** Painted pieces are item displays of a dyed cube (see-through ones a paler item); colours are for pieces only. */
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void objectsCanBePlacedBigger(GameTestHelper context) {
+    public void paintedPiecesAreDyedItemDisplays(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(3, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        BuildPlan plan = Demo.plan(world, origin, player, Demo.PAINTED);
+        check(plan.parts.stream().allMatch(p -> io.github.foredayner.aibnf.ai.build.Paint.valid(p.block)), "every piece is a stored colour");
+        check(plan.parts.stream().anyMatch(p -> p.block.equals("#eef2ff/50")), "the ghost keeps its opacity");
+        check(plan.parts.stream().anyMatch(p -> "sphere".equals(p.shape) && p.block.equals("#1c1c2e")),
+            "a sphere in a solid colour is one smooth piece");
+        check(plan.parts.stream().noneMatch(p -> p.shape != null && p.block.contains("/")), "see-through colours stay in steps");
+        check(io.github.foredayner.aibnf.ai.build.RebuildService.validate(plan) == null, "a painted design can be placed again from the 보관함");
+        BuildRecord record = Demo.place(player, origin, plan, 1, "painted");
+        String tag = "aib_" + record.id;
+        AABB area = new AABB(origin).inflate(8);
+        var shown = world.getEntities(EntityType.ITEM_DISPLAY, area, e -> e.getTags().contains(tag));
+        check(shown.size() == plan.parts.size(), plan.parts.size() + " painted pieces, got " + shown.size());
+        java.util.List<net.minecraft.nbt.CompoundTag> items = shown.stream()
+            .map(e -> e.saveWithoutId(new net.minecraft.nbt.CompoundTag()).getCompound("item")).toList();
+        check(items.stream().anyMatch(i -> "aibuildassistantnf:smooth".equals(i.getString("id"))),
+            "smooth pieces are the mod's smooth item: " + items);
+        check(items.stream().anyMatch(i -> "aibuildassistantnf:paint_50".equals(i.getString("id"))),
+            "see-through pieces show the 50% item: " + items.get(0));
+        check(items.stream().anyMatch(i -> {
+            net.minecraft.nbt.CompoundTag c = i.getCompound("components");
+            int rgb = c.contains("minecraft:dyed_color", net.minecraft.nbt.Tag.TAG_COMPOUND)
+                ? c.getCompound("minecraft:dyed_color").getInt("rgb") : c.getInt("minecraft:dyed_color");
+            return rgb == 0xe74c3c;
+        }), "pieces are dyed in their colour: " + items.get(0));
+        check(io.github.foredayner.aibnf.ai.build.ObjectService.nearby(player).stream().anyMatch(o -> o.tag.equals(tag)), "nearby finds painted objects");
+        check(!io.github.foredayner.aibnf.ai.script.ScriptLinter.lint("ai.placeBlock('#ff0000', 0, 0, 2)").isEmpty(), "real blocks cannot be colours");
+        check(!io.github.foredayner.aibnf.ai.script.ScriptLinter.lint("ai.addPart('#ff00', 0, 0, 2, 1, 1, 1)").isEmpty(), "a bad colour is reported");
+        check(io.github.foredayner.aibnf.ai.script.ScriptLinter.lint("ai.addPart('#ff0000/50', 0, 0, 2, 1, 1, 1)").isEmpty(), "a good colour passes");
+        context.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void objectsCanBePlacedBigger(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(2, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 0f); // facing south
@@ -186,7 +438,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void promptExamplesPassTheReviewAndDryRun(GameTestHelper context) {
+    public void promptExamplesPassTheReviewAndDryRun(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 90f); // facing west: objects still use their own frame
@@ -195,6 +447,7 @@ public class AibGameTests {
             BuildPlan plan = Demo.plan(world, origin, player, example);
             check(plan.ops.isEmpty() && !plan.parts.isEmpty(), "an object");
             check(plan.parts.size() <= BuildPlan.MAX_PARTS, "within the part limit: " + plan.parts.size());
+            check(io.github.foredayner.aibnf.ai.AiController.roundProblem(plan, null) == null, "within the round-piece limit: " + plan.rounds);
             check("south".equals(plan.facing), "objects are designed facing south (+Z), got " + plan.facing);
             double[] b = plan.partBounds();
             check(Math.abs((b[0] + b[3]) / 2) < 0.2, "centred on x = 0: " + b[0] + ".." + b[3]);
@@ -204,7 +457,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void gearIsAnItemWithItsModelAndIronStats(GameTestHelper context) {
+    public void gearIsAnItemWithItsModelAndIronStats(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 0f);
@@ -212,7 +465,15 @@ public class AibGameTests {
             BuildPlan plan = Demo.plan(world, origin, player, example, true);
             String problem = io.github.foredayner.aibnf.ai.AiController.gearProblem(plan);
             check(problem == null, "example fits the hand: " + problem);
+            check(io.github.foredayner.aibnf.ai.AiController.roundProblem(plan, io.github.foredayner.aibnf.content.GearKind.SWORD) == null, "a few round pieces: " + plan.rounds);
+            check(plan.parts.stream().filter(q -> q.shape != null).count() <= 1, "a blade of boxes, at most a round pommel");
         }
+        StringBuilder balls = new StringBuilder(io.github.foredayner.aibnf.ai.AiController.EXAMPLE_SWORD);
+        for (int i = 0; i < 13; i++) {
+            balls.append("ai.addSphere('#ffcc00', 0, ").append(0.3 + i * 0.06).append(", 0, 0.03)\n");
+        }
+        BuildPlan beads = Demo.plan(world, origin, player, balls.toString(), true);
+        check(io.github.foredayner.aibnf.ai.AiController.roundProblem(beads, io.github.foredayner.aibnf.content.GearKind.SWORD) != null, "too many round pieces are sent back");
         BuildPlan sword = Demo.plan(world, origin, player, io.github.foredayner.aibnf.ai.AiController.EXAMPLE_SWORD);
         BuildRecord record = BuildRecord.create("long sword", "TEST", "script", sword);
         record.kind = "gear";
@@ -229,11 +490,12 @@ public class AibGameTests {
         BuildPlan model = io.github.foredayner.aibnf.ai.build.GearItems.modelOf(stack);
         check(model != null && model.parts.size() == sword.parts.size(), "the item carries the whole model");
         check(stack.getMaxDamage() == new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD).getMaxDamage(), "iron sword durability");
-        check(!stack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.MAINHAND).isEmpty(), "it has attack damage");
+        check(stack.has(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS), "it has attack damage");
         check(stack.is(net.minecraft.tags.ItemTags.SWORDS), "it counts as a sword (enchantments)");
         check(stack.getMaxStackSize() == 1, "does not stack");
         // Worn equipment: the examples stay on the head / torso; a helmet is a head item with iron armour.
         BuildPlan helmet = Demo.plan(world, origin, player, io.github.foredayner.aibnf.ai.AiController.EXAMPLE_HELMET, true);
+        check(io.github.foredayner.aibnf.ai.AiController.roundProblem(helmet, io.github.foredayner.aibnf.content.GearKind.HELMET) == null, "mascot head rounds: " + helmet.rounds);
         check(io.github.foredayner.aibnf.ai.AiController.gearProblem(helmet, io.github.foredayner.aibnf.content.GearKind.HELMET) == null,
             "helmet example fits: " + io.github.foredayner.aibnf.ai.AiController.gearProblem(helmet, io.github.foredayner.aibnf.content.GearKind.HELMET));
         check(helmet.parts.size() <= BuildPlan.MAX_PARTS, "mask within the part limit: " + helmet.parts.size());
@@ -255,14 +517,30 @@ public class AibGameTests {
         check(io.github.foredayner.aibnf.ai.AiController.gearProblem(wings, io.github.foredayner.aibnf.content.GearKind.BACK) == null,
             "wings example fits: " + io.github.foredayner.aibnf.ai.AiController.gearProblem(wings, io.github.foredayner.aibnf.content.GearKind.BACK));
         check(io.github.foredayner.aibnf.ai.AiController.gearProblem(wings, io.github.foredayner.aibnf.content.GearKind.HELMET) != null, "wings are too wide for a head");
+        // Pants and shoes: one leg, drawn on both; they go in the leg and foot slots.
+        BuildPlan pants = Demo.plan(world, origin, player, io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PANTS, true);
+        check(io.github.foredayner.aibnf.ai.AiController.gearProblem(pants, io.github.foredayner.aibnf.content.GearKind.PANTS) == null,
+            "pants example fits: " + io.github.foredayner.aibnf.ai.AiController.gearProblem(pants, io.github.foredayner.aibnf.content.GearKind.PANTS));
+        BuildPlan shoes = Demo.plan(world, origin, player, io.github.foredayner.aibnf.ai.AiController.EXAMPLE_SHOES, true);
+        check(io.github.foredayner.aibnf.ai.AiController.gearProblem(shoes, io.github.foredayner.aibnf.content.GearKind.SHOES) == null,
+            "shoes example fits: " + io.github.foredayner.aibnf.ai.AiController.gearProblem(shoes, io.github.foredayner.aibnf.content.GearKind.SHOES));
+        check(io.github.foredayner.aibnf.ai.AiController.gearProblem(wings, io.github.foredayner.aibnf.content.GearKind.SHOES) != null, "wings are not shoes");
+        for (var kind : new io.github.foredayner.aibnf.content.GearKind[] { io.github.foredayner.aibnf.content.GearKind.PANTS, io.github.foredayner.aibnf.content.GearKind.SHOES }) {
+            BuildRecord r = BuildRecord.create(kind.id(), "TEST", "script", kind == io.github.foredayner.aibnf.content.GearKind.PANTS ? pants : shoes);
+            r.kind = "gear";
+            r.gear = kind.id();
+            var eq = net.minecraft.world.item.Equipable.get(io.github.foredayner.aibnf.ai.build.GearItems.stackFor(r));
+            check(eq != null && eq.getEquipmentSlot() == kind.slot, kind + " goes in its slot: " + (eq == null ? null : eq.getEquipmentSlot()));
+        }
         BuildRecord helm = BuildRecord.create("helm", "TEST", "script", helmet);
         helm.kind = "gear";
         helm.gear = "helmet";
         net.minecraft.world.item.ItemStack helmStack = io.github.foredayner.aibnf.ai.build.GearItems.stackFor(helm);
-        check(helmStack.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.HEAD, "a helmet goes on the head");
-        check(net.minecraft.world.item.enchantment.Enchantments.ALL_DAMAGE_PROTECTION.canEnchant(helmStack),
-            "takes armour enchantments");
-        check(!helmStack.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty(), "it gives armour");
+        var equippable = net.minecraft.world.item.Equipable.get(helmStack);
+        check(equippable != null && equippable.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.HEAD, "a helmet goes on the head");
+        check(helmStack.is(net.minecraft.tags.ItemTags.HEAD_ARMOR), "counts as head armour (enchantments)");
+        check(helmStack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS) != null
+            && !helmStack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty(), "it gives armour");
 
         // Effects and movement: recorded, carried by the item, and dropped when the order did not ask.
         BuildPlan fx = Demo.plan(world, origin, player, """
@@ -320,7 +598,7 @@ public class AibGameTests {
 
     /** A sword's attack effect plays when it is swung (in front of the player), even at nothing. */
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
-    public static void swingingASwordPlaysItsAttackEffect(GameTestHelper context) {
+    public void swingingASwordPlaysItsAttackEffect(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(4, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 0f); // facing south (+Z)
@@ -335,12 +613,84 @@ public class AibGameTests {
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
         check(io.github.foredayner.aibnf.ai.build.GearEffects.onSwing(player) == 1, "the swing plays the attack effect");
         check(io.github.foredayner.aibnf.ai.build.GearEffects.onSwing(player) == 0, "a second swing too soon is ignored");
+        // The effect waits for the swing to finish.
+        int strike = io.github.foredayner.aibnf.ai.build.GearEffects.swingTicks(player, sword);
+        check(strike >= 4 && strike <= 8, "an ordered motion strikes when its blade comes down (" + strike + " ticks)");
+        check(io.github.foredayner.aibnf.content.GearMotions.strikeTicks(io.github.foredayner.aibnf.content.GearKind.HAMMER, 1.5)
+            > io.github.foredayner.aibnf.content.GearMotions.strikeTicks(io.github.foredayner.aibnf.content.GearKind.SWORD, 0.8), "a hammer strikes later than a dagger");
+        net.minecraft.world.item.ItemStack plain = net.minecraft.world.item.Items.IRON_SWORD.getDefaultInstance();
+        check(io.github.foredayner.aibnf.ai.build.GearEffects.swingTicks(player, plain) == 6, "a normal swing takes 6 ticks");
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SPEED, 100, 1));
+        check(io.github.foredayner.aibnf.ai.build.GearEffects.swingTicks(player, plain) == 4, "Haste II makes the swing shorter");
+        context.succeed();
+    }
+
+    /** The pixel art examples pass the review and fit their kind (the AI copies their style). */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void pixelArtExamplesFitTheirKinds(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        String[][] cases = {
+            { io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PIXEL_SWORD, "sword" },
+            { io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PIXEL_STAFF, "staff" },
+            { io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PIXEL_HELMET, "helmet" },
+            { io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PIXEL_WINGS, "back" },
+            { io.github.foredayner.aibnf.ai.AiController.EXAMPLE_PIXEL_PANTS, "pants" } };
+        for (String[] c : cases) {
+            BuildPlan plan = Demo.plan(world, origin, player, c[0], true);
+            check(!plan.parts.isEmpty() && plan.parts.size() <= BuildPlan.MAX_PARTS, c[1] + ": " + plan.parts.size() + " pieces");
+            String problem = io.github.foredayner.aibnf.ai.AiController.gearProblem(plan, io.github.foredayner.aibnf.content.GearKind.of(c[1]));
+            check(problem == null, c[1] + ": " + problem);
+        }
+        check(io.github.foredayner.aibnf.ai.AiController.pixelOf("gear:sword:pixel") && !io.github.foredayner.aibnf.ai.AiController.pixelOf("gear:sword"), "pixel mode");
+        check(io.github.foredayner.aibnf.ai.AiController.gearPrompt("검", io.github.foredayner.aibnf.content.GearKind.SWORD, "", "", true).system().contains("ai.pixelArt"),
+            "the pixel order gets the pixel art guide");
+        context.succeed();
+    }
+
+    /** The shared 보관함 and 작업 일지: kept with the world, one journal entry per request. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void sharedHistoryAndJournal(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        var server = world.getServer();
+        BuildRecord record = BuildRecord.create("shared test", "TEST", "script",
+            Demo.plan(world, origin, player, io.github.foredayner.aibnf.ai.AiController.EXAMPLE_DUCK));
+        record.id = "77" + (System.nanoTime() % 100000);
+        record.owner = "Mina";
+        io.github.foredayner.aibnf.ai.build.SharedHistory.save(server, record);
+        boolean found = false;
+        for (BuildRecord r : io.github.foredayner.aibnf.ai.build.SharedHistory.list(server, 500)) {
+            if (r.id.equals(record.id)) {
+                found = "Mina".equals(r.owner);
+            }
+        }
+        check(found, "a kept design comes back with who made it");
+        check(io.github.foredayner.aibnf.ai.build.SharedHistory.delete(server, record.id), "anyone can delete it");
+        check(!io.github.foredayner.aibnf.ai.build.SharedHistory.delete(server, record.id), "deleted once");
+        check(!io.github.foredayner.aibnf.ai.build.SharedHistory.validId("../x"), "ids cannot reach other files");
+
+        io.github.foredayner.aibnf.ai.WorkJournal.Job job = io.github.foredayner.aibnf.ai.WorkJournal.start(player, "푸른 검", "gear:sword", "불꽃", "", "slash");
+        check(job.summary().endsWith("님이 장비(검)를 요청했어요"), "one line per request: " + job.summary());
+        check(job.model.equals(java.util.Objects.toString(io.github.foredayner.aibnf.config.AiBuilderConfig.get().modelName, "")), "it records the model that was asked");
+        io.github.foredayner.aibnf.ai.WorkJournal.log(player, "[AI] Asking the AI to fix it (retry 1/2)...");
+        check(io.github.foredayner.aibnf.ai.WorkJournal.WORKING.equals(job.status), "still working");
+        io.github.foredayner.aibnf.ai.WorkJournal.log(player, "[AI] 완성! Size: 1 x 1 x 1");
+        check(io.github.foredayner.aibnf.ai.WorkJournal.DONE.equals(job.status) && job.lines.size() == 2, "the finish ends it, with its messages");
+        io.github.foredayner.aibnf.ai.WorkJournal.log(player, "[AI] later message");
+        check(job.lines.size() == 2, "messages after the end are not added");
+        io.github.foredayner.aibnf.ai.WorkJournal.Job failed = io.github.foredayner.aibnf.ai.WorkJournal.start(player, "집", "build", "", "", "");
+        io.github.foredayner.aibnf.ai.WorkJournal.log(player, "[AI] Error: timeout");
+        check(io.github.foredayner.aibnf.ai.WorkJournal.FAILED.equals(failed.status) && failed.summary().endsWith("건물을 요청했어요"), "an error ends it as failed");
+        check(io.github.foredayner.aibnf.ai.WorkJournal.jobs().contains(job), "kept in the journal");
         context.succeed();
     }
 
     /** An AI bow shoots arrows that carry the bow (for their shape) and land like normal arrows. */
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-    public static void bowShootsItsOwnArrows(GameTestHelper context) {
+    public void bowShootsItsOwnArrows(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
         ServerPlayer player = opPlayer(context, origin, 0f);
@@ -356,17 +706,14 @@ public class AibGameTests {
         record.gear = "bow";
         net.minecraft.world.item.ItemStack bow = io.github.foredayner.aibnf.ai.build.GearItems.stackFor(record);
         check(bow.getItem() instanceof net.minecraft.world.item.BowItem, "it is a bow");
-        check(net.minecraft.world.item.enchantment.Enchantments.POWER_ARROWS.canEnchant(bow), "takes bow enchantments");
-        // 1.20.1: the bow turns the arrow vanilla made into its own (Forge's customArrow hook).
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, bow);
-        var gearBow = (io.github.foredayner.aibnf.content.GearBowItem) bow.getItem();
-        var arrow = gearBow.customArrow(((net.minecraft.world.item.ArrowItem) net.minecraft.world.item.Items.ARROW)
-            .createArrow(world, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), player));
+        check(bow.is(net.minecraft.tags.ItemTags.BOW_ENCHANTABLE), "takes bow enchantments");
+        var arrow = ((io.github.foredayner.aibnf.content.GearBowItem) bow.getItem()).createProjectile(world, player, bow,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), false);
         check(arrow instanceof io.github.foredayner.aibnf.content.AibArrowEntity, "plain arrows become AI arrows");
         io.github.foredayner.aibnf.content.AibArrowEntity aib = (io.github.foredayner.aibnf.content.AibArrowEntity) arrow;
         check(io.github.foredayner.aibnf.ai.build.GearItems.modelOf(aib.bow()) != null, "the arrow carries the bow's model");
-        var tipped = gearBow.customArrow(((net.minecraft.world.item.ArrowItem) net.minecraft.world.item.Items.SPECTRAL_ARROW)
-            .createArrow(world, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPECTRAL_ARROW), player));
+        var tipped = ((io.github.foredayner.aibnf.content.GearBowItem) bow.getItem()).createProjectile(world, player, bow,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPECTRAL_ARROW), false);
         check(!(tipped instanceof io.github.foredayner.aibnf.content.AibArrowEntity), "other arrows stay vanilla");
         aib.moveTo(origin.getX() + 0.5, origin.getY() + 2, origin.getZ() + 0.5, 0, 0);
         aib.setDeltaMovement(0, -1, 0.3);
@@ -377,13 +724,262 @@ public class AibGameTests {
         });
     }
 
+    private static net.minecraft.world.item.ItemStack bowWith(GameTestHelper context, ServerPlayer player, BlockPos origin, String shot) {
+        BuildPlan plan = Demo.plan(context.getLevel(), origin, player, Demo.BOW + shot, true);
+        BuildRecord record = BuildRecord.create("bow test", "TEST", "script", plan);
+        record.kind = "gear";
+        record.gear = "bow";
+        return io.github.foredayner.aibnf.ai.build.GearItems.stackFor(record);
+    }
+
+    /** Orders travel as a packet: cut to safe lengths, checked like /aibuild, and kept with the design for 다시/고쳐서 주문. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void ordersAreCheckedAndKeptForReordering(GameTestHelper context) {
+        io.github.foredayner.aibnf.ai.AiOrder order = new io.github.foredayner.aibnf.ai.AiOrder();
+        order.prompt = "검".repeat(500);
+        order.fxHit = "불".repeat(200);
+        order.fxIdle = "  빛나는 칼날  ";
+        order.mode = "gear:hammer:pixel";
+        order.motion = "smash";
+        order.baseScript = "ai.addPart('#ffffff', 0, 0, 0, 1, 1, 1)";
+        io.github.foredayner.aibnf.ai.AiOrder back = io.github.foredayner.aibnf.ai.AiOrder.fromGzip(order.toGzip());
+        check(back != null, "an order survives the packet");
+        check(back.prompt.length() == io.github.foredayner.aibnf.ai.AiOrder.MAX_PROMPT, "the description is cut to " + io.github.foredayner.aibnf.ai.AiOrder.MAX_PROMPT);
+        check(back.fxHit.length() == 60 && "빛나는 칼날".equals(back.fxIdle), "effect fields are cut to 60 and trimmed");
+        check("gear:hammer:pixel".equals(back.mode) && "smash".equals(back.motion), "mode and motion are kept");
+        check(back.isRevision(), "with a script it is a change of an earlier design");
+        io.github.foredayner.aibnf.ai.AiOrder bad = new io.github.foredayner.aibnf.ai.AiOrder();
+        bad.mode = "../../x";
+        bad.motion = "explode";
+        bad.cleaned();
+        check("build".equals(bad.mode) && bad.motion.isEmpty(), "unknown modes and motions are made safe");
+        check(io.github.foredayner.aibnf.ai.AiOrder.fromGzip(new byte[] { 1, 2, 3 }) == null, "junk is not an order");
+
+        // Only operators may order (the same check as /aibuild).
+        ServerPlayer guest = context.makeMockServerPlayerInLevel();
+        check(!io.github.foredayner.aibnf.network.AiNetworking.allowed(guest), "a player who is not an operator may not order");
+        ServerPlayer player = opPlayer(context, context.absolutePos(new BlockPos(1, 1, 1)), 0f);
+        check(io.github.foredayner.aibnf.network.AiNetworking.allowed(player), "an operator may");
+
+        // 고쳐서 주문: the AI gets the old script and only the change.
+        io.github.foredayner.aibnf.ai.AiPrompt base = io.github.foredayner.aibnf.ai.AiController.gearPrompt("푸른 검", io.github.foredayner.aibnf.content.GearKind.SWORD);
+        io.github.foredayner.aibnf.ai.AiPrompt revise = io.github.foredayner.aibnf.ai.AiController.revisePrompt(base, "ai.addPart('#0000ff', 0, 0, 0, 1, 1, 1) // 100%",
+            "칼날을 빨갛게");
+        check(revise.user().contains("ai.addPart('#0000ff', 0, 0, 0, 1, 1, 1) // 100%") && revise.user().contains("칼날을 빨갛게"),
+            "the old script and the change are in the request");
+        check(revise.user().indexOf("CHANGES AN EARLIER DESIGN") < revise.user().lastIndexOf("Write the Groovy script"),
+            "before the closing instruction");
+
+        // A kept design keeps its order and script, and the world can give it back by id.
+        BuildPlan plan = Demo.plan(context.getLevel(), player.blockPosition(), player, Demo.LED_SWORD, true);
+        BuildRecord record = BuildRecord.create("LED 검", "TEST", "script", plan);
+        record.kind = "gear";
+        record.gear = "sword";
+        record.fxIdle = "LED처럼 색이 흐름";
+        record.motion = "slash";
+        record.script = Demo.LED_SWORD;
+        io.github.foredayner.aibnf.ai.build.SharedHistory.save(context.getLevel().getServer(), record);
+        BuildRecord kept = io.github.foredayner.aibnf.ai.build.SharedHistory.get(context.getLevel().getServer(), record.id);
+        check(kept != null && kept.revisable() && "slash".equals(kept.motion) && "LED처럼 색이 흐름".equals(kept.fxIdle),
+            "the kept record has its order and script");
+        check(!BuildRecord.fromJson("{\"plan\":{\"ops\":[]}}").revisable(), "older records cannot be revised");
+        io.github.foredayner.aibnf.ai.build.SharedHistory.delete(context.getLevel().getServer(), record.id);
+
+        // Colour waves are recorded on the item; every held weapon and tool takes a motion (not bows or worn gear).
+        BuildPlan.Anim wave = plan.anims.stream().filter(a -> "color".equals(a.type)).findFirst().orElse(null);
+        check(wave != null && wave.colors.length == 4 && "down".equals(wave.flow), "the colour wave is recorded");
+        check(io.github.foredayner.aibnf.content.GearMotions.applies(io.github.foredayner.aibnf.content.GearKind.SPEAR)
+            && io.github.foredayner.aibnf.content.GearMotions.applies(io.github.foredayner.aibnf.content.GearKind.PICKAXE)
+            && !io.github.foredayner.aibnf.content.GearMotions.applies(io.github.foredayner.aibnf.content.GearKind.BOW)
+            && !io.github.foredayner.aibnf.content.GearMotions.applies(io.github.foredayner.aibnf.content.GearKind.HELMET), "motions for held weapons and tools");
+        context.succeed();
+    }
+
+    /** A keyboard bow: letters (shot text) taken in turn, and a bow with two shapes shooting both. */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void bowShootsLettersAndSeveralShapes(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        net.minecraft.world.item.ItemStack keys = bowWith(context, player, origin,
+            "ai.shot([text: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', order: 'cycle', facing: 'fixed'])\n");
+        check(io.github.foredayner.aibnf.content.AibArrowEntity.choices(keys) == 26, "26 letters to shoot");
+        StringBuilder spelled = new StringBuilder();
+        for (int i = 0; i < 3; i++) {
+            var a = (io.github.foredayner.aibnf.content.AibArrowEntity) ((io.github.foredayner.aibnf.content.GearBowItem) keys.getItem()).createProjectile(world, player,
+                keys, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), false);
+            spelled.append((char) ('A' + a.variant()));
+        }
+        check("ABC".equals(spelled.toString()), "in turn: " + spelled);
+        BuildPlan two = Demo.plan(world, origin, player, "ai.addPart('oak_planks', -0.05, -0.6, -0.05, 0.1, 1.2, 0.1)\n"
+            + "ai.arrowStart(1)\nai.addSphere('#ff4080', 0, 0.3, 0, 0.2)\nai.arrowEnd()\n"
+            + "ai.arrowStart(2)\nai.addPart('#ffd030', -0.15, 0.15, -0.15, 0.3, 0.3, 0.3)\nai.arrowEnd()\n", true);
+        check(two.arrowShapes() == 2, "two arrow shapes, got " + two.arrowShapes());
+        check(io.github.foredayner.aibnf.ai.AiController.effectProblem(two, io.github.foredayner.aibnf.content.GearKind.BOW, "하트와 별", "") == null,
+            "shapes alone answer the arrow line");
+        context.succeed();
+    }
+
+    private static net.minecraft.world.item.ItemStack gearWith(GameTestHelper context, ServerPlayer player, BlockPos origin, String kind,
+                                                       String script) {
+        BuildPlan plan = Demo.plan(context.getLevel(), origin, player, script, true);
+        BuildRecord record = BuildRecord.create(kind + " test", "TEST", "script", plan);
+        record.kind = "gear";
+        record.gear = kind;
+        return io.github.foredayner.aibnf.ai.build.GearItems.stackFor(record);
+    }
+
+    /** A hurting shockwave: the golem beside the one hit is hurt (by at most half), the one hit is not hurt again. */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void hurtingEffectsSpareTheOneHit(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        net.minecraft.world.item.ItemStack sword = gearWith(context, player, origin, "sword",
+            "ai.addPart('iron_block', -0.04, 0, -0.04, 0.08, 1.2, 0.08)\n"
+                + "ai.effect('attack', [form: 'shockwave', size: 3, width: 0.4, damage: 0.5, start: 'target', ticks: 10])\n"
+                + "ai.effect('attack', [shape: 'burst', size: 2, damage: 0.4, start: 'target'])\n");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        var hit = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(1, 1, 4));
+        var beside = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(3, 1, 4));
+        hit.setNoAi(true);
+        beside.setNoAi(true);
+        double weapon = io.github.foredayner.aibnf.ai.build.EffectDamage.weaponDamage(player);
+        io.github.foredayner.aibnf.ai.build.GearEffects.onHit(sword, hit, player);
+        check(io.github.foredayner.aibnf.ai.build.EffectDamage.pending() >= 2, "the hurting layers wait for the swing");
+        context.runAfterDelay(30, () -> {
+            check(hit.getHealth() == hit.getMaxHealth(), "the one hit directly is not hurt by its effects");
+            float lost = beside.getMaxHealth() - beside.getHealth();
+            check(lost > 0, "the golem beside it is hurt");
+            check(lost <= weapon * 0.5 + 0.01, "by at most half the weapon's damage (" + lost + " of " + weapon + ")");
+            context.succeed();
+        });
+    }
+
+    /** Extra projectiles: a fan of three with a bow shot (half damage, no pickup), and a wave sent with a sword's swing. */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void extraProjectilesGoWithShotsAndSwings(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        net.minecraft.world.item.ItemStack bow = bowWith(context, player, origin,
+            "ai.shot([extra: [[count: 3, path: 'spread', angle: 20], [count: 2, path: 'spiral']]])\n");
+        var main = (io.github.foredayner.aibnf.content.AibArrowEntity) ((io.github.foredayner.aibnf.content.GearBowItem) bow.getItem()).createProjectile(world, player, bow,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), false);
+        main.moveTo(origin.getX() + 0.5, origin.getY() + 1.5, origin.getZ() + 0.5, 0, 0);
+        main.setDeltaMovement(0, 0.2, 0.6);
+        world.addFreshEntity(main);
+        net.minecraft.world.item.ItemStack sword = gearWith(context, player, origin, "sword",
+            "ai.addPart('iron_block', -0.04, 0, -0.04, 0.08, 1.2, 0.08)\n"
+                + "ai.arrowStart(1)\nai.addPart('#a0e0ff', -0.5, 0, -0.05, 1, 0.2, 0.1)\nai.arrowEnd()\n"
+                + "ai.shot([extra: [[count: 1, path: 'trail']], gravity: false, hit: 'vanish'])\n");
+        check(io.github.foredayner.aibnf.ai.build.GearEffects.of(sword).shot != null, "a sword keeps the projectiles it sends");
+        io.github.foredayner.aibnf.ai.build.ShotExtras.fromSwing(world, player, sword, io.github.foredayner.aibnf.ai.build.GearEffects.of(sword).shot, null, 0);
+        context.runAfterDelay(6, () -> {
+            java.util.List<io.github.foredayner.aibnf.content.AibArrowEntity> extras = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.AibArrowEntity.class,
+                new net.minecraft.world.phys.AABB(origin).inflate(16), io.github.foredayner.aibnf.content.AibArrowEntity::isExtra);
+            long fromBow = extras.stream().filter(a -> a.bow().getItem() instanceof net.minecraft.world.item.BowItem).count();
+            long fromSword = extras.size() - fromBow;
+            check(fromBow == 5, "three in a fan and two spiralling, got " + fromBow);
+            check(fromSword == 1, "the sword sent its wave, got " + fromSword);
+            check(extras.stream().allMatch(a -> a.pickup != net.minecraft.world.entity.projectile.AbstractArrow.Pickup.ALLOWED),
+                "extras cannot be picked up");
+            context.succeed();
+        });
+    }
+
+    /** A beam with three arrows curving in: they go over the top (never into the ground), all hurt, and none is left. */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+    public void beamExtrasCurveInHurtAndVanish(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        net.minecraft.world.item.ItemStack bow = bowWith(context, player, origin,
+            "ai.shot([kind: 'beam', extra: [[count: 3, path: 'arc']]])\n");
+        var golem = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(1, 1, 7));
+        golem.setNoAi(true);
+        io.github.foredayner.aibnf.ai.build.Spark.Shot shot = io.github.foredayner.aibnf.ai.build.GearEffects.of(bow).shot;
+        for (int i = 0; i < 3; i++) {
+            net.minecraft.world.phys.Vec3[] go = io.github.foredayner.aibnf.ai.build.ShotExtras.startForTests(shot.extras.get(0), i, net.minecraft.world.phys.Vec3.ZERO, new net.minecraft.world.phys.Vec3(0, 0, 1.5));
+            check(go[1].y >= -1e-6, "arc " + i + " leaves over the top or to the side, not down: " + go[1]);
+        }
+        io.github.foredayner.aibnf.content.GearBowItem.fireBeam(world, player, bow, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), 1.0F, shot);
+        context.runAfterDelay(60, () -> {
+            float lost = golem.getMaxHealth() - golem.getHealth();
+            // The beam alone does 6-10; three extras at half add 9 more.
+            check(lost >= 13, "the extras hurt too, despite the hit just before (lost " + lost + ")");
+            long left = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.AibArrowEntity.class, new net.minecraft.world.phys.AABB(origin).inflate(20),
+                io.github.foredayner.aibnf.content.AibArrowEntity::isExtra).size();
+            check(left == 0, "no extra is left stuck or hanging, got " + left);
+            context.succeed();
+        });
+    }
+
+    /** A bubble wand: a big shot that flies straight (no gravity) and pops where it hits. */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
+    public void bowBubbleFliesStraightAndPops(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        net.minecraft.world.item.ItemStack bow = bowWith(context, player, origin,
+            "ai.shot([facing: 'fixed', hit: 'vanish', gravity: false, size: 1.6, color: '#c0f0ff'])\n");
+        io.github.foredayner.aibnf.ai.build.Spark.Shot shot = io.github.foredayner.aibnf.ai.build.GearEffects.of(bow).shot;
+        check(shot != null && "fixed".equals(shot.facing) && shot.vanishes() && !shot.gravity, "the shot is kept on the bow");
+        var aib = (io.github.foredayner.aibnf.content.AibArrowEntity) ((io.github.foredayner.aibnf.content.GearBowItem) bow.getItem()).createProjectile(world, player, bow,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), false);
+        check(Math.abs(aib.getBbWidth() - 0.8F) < 0.01F, "a 1.6-block shot has a 0.8 box, got " + aib.getBbWidth());
+        world.setBlockAndUpdate(context.absolutePos(new BlockPos(1, 3, 6)), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        double y0 = origin.getY() + 2;
+        aib.moveTo(origin.getX() + 0.5, y0, origin.getZ() + 0.5, 0, 0);
+        aib.setDeltaMovement(0, 0, 0.4);
+        world.addFreshEntity(aib);
+        context.runAfterDelay(5, () -> check(Math.abs(aib.getY() - y0) < 0.01, "no gravity: it flies straight, y " + aib.getY()));
+        context.runAfterDelay(40, () -> {
+            check(aib.hasLanded() && aib.isRemoved(), "it hit the stone and vanished");
+            context.succeed();
+        });
+    }
+
+    /** A beam bow: the ray stops at the first mob (never goes through) and hurts it like an arrow. */
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void bowBeamStopsAtTheFirstMob(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f); // looking south (+z)
+        net.minecraft.world.item.ItemStack bow = bowWith(context, player, origin,
+            "ai.shot([kind: 'beam', color: '#ff4040', width: 0.2, ticks: 6])\n");
+        io.github.foredayner.aibnf.ai.build.Spark.Shot shot = io.github.foredayner.aibnf.ai.build.GearEffects.of(bow).shot;
+        check(shot != null && shot.beam(), "a beam shot");
+        var near = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(1, 1, 4));
+        var far = context.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(1, 1, 7));
+        near.setNoAi(true);
+        far.setNoAi(true);
+        var target = io.github.foredayner.aibnf.content.GearBowItem.beamTarget(world, player);
+        check(target instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == near,
+            "the beam reaches the nearer golem first, got " + target);
+        io.github.foredayner.aibnf.content.GearBowItem.fireBeam(world, player, bow, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), 1.0F, shot);
+        check(near.getHealth() < near.getMaxHealth(), "the first golem is hurt");
+        check(far.getHealth() == far.getMaxHealth(), "the one behind it is not (no piercing)");
+        // An invisible beam hits just the same.
+        net.minecraft.world.item.ItemStack hidden = bowWith(context, player, origin, "ai.shot([kind: 'beam', opacity: 0])\n");
+        io.github.foredayner.aibnf.ai.build.Spark.Shot invisible = io.github.foredayner.aibnf.ai.build.GearEffects.of(hidden).shot;
+        check(invisible.opacity == 0, "an invisible beam is kept");
+        float before = near.getHealth();
+        near.invulnerableTime = 0;
+        io.github.foredayner.aibnf.content.GearBowItem.fireBeam(world, player, hidden, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), 1.0F,
+            invisible);
+        check(near.getHealth() < before || near.isDeadOrDying(), "the invisible beam hurts too");
+        check(far.getHealth() == far.getMaxHealth(), "and stops at the first golem too");
+        context.succeed();
+    }
+
     /**
      * The API other mods use: a building designed for a site (front on z = -1) is checked against
      * the site and its marked spots, then placed turned so its front faces east, with the marked
      * spots reported in world positions.
      */
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void apiPlacesASiteBuildingTurnedWithItsMarks(GameTestHelper context) {
+    public void apiPlacesASiteBuildingTurnedWithItsMarks(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 180f); // the design frame looks north
@@ -419,8 +1015,25 @@ public class AibGameTests {
         context.succeed();
     }
 
+    /** 소품: 안함 — a design with colours or library furniture is sent back; one of blocks passes. */
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void reviewRejectsBadScriptsBeforeRunning(GameTestHelper context) {
+    public void blocksOnlyOrdersRefuseColoursAndFurniture(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        BuildPlan painted = Demo.plan(world, origin, player, Demo.PAINTED);
+        check(io.github.foredayner.aibnf.ai.AiController.blocksOnlyProblemForTests(painted) != null, "colours are refused");
+        BuildPlan room = Demo.plan(world, origin, player, "ai.placeFloor(0, -1, 0, 4, 4, 'stone')\nai.prop('sofa', 0, 0, 2, 'north')\n");
+        check(io.github.foredayner.aibnf.ai.AiController.blocksOnlyProblemForTests(room) != null, "library furniture is refused");
+        BuildPlan blocks = Demo.plan(world, origin, player, Demo.APPLE);
+        check(io.github.foredayner.aibnf.ai.AiController.blocksOnlyProblemForTests(blocks) == null, "a design of blocks passes");
+        io.github.foredayner.aibnf.ai.AiOrder order = io.github.foredayner.aibnf.ai.AiOrder.fromJson("{\"prompt\":\"x\",\"blocksOnly\":true}");
+        check(order != null && order.blocksOnly, "the order carries 소품: 안함");
+        context.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void reviewRejectsBadScriptsBeforeRunning(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = opPlayer(context, origin, 0f);
@@ -438,7 +1051,7 @@ public class AibGameTests {
      * as its own player at its own spot, and undo must stop only the undoing player's build.
      */
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 200)
-    public static void twoPlayersBuildAtOnceWithoutMixingUp(GameTestHelper context) {
+    public void twoPlayersBuildAtOnceWithoutMixingUp(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos a = context.absolutePos(new BlockPos(2, 1, 7));
         BlockPos b = context.absolutePos(new BlockPos(7, 1, 7));
@@ -483,8 +1096,8 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void onlyOperatorsCanUseTheWorkshop(GameTestHelper context) {
-        ServerPlayer guest = mockPlayer(context);
+    public void onlyOperatorsCanUseTheWorkshop(GameTestHelper context) {
+        ServerPlayer guest = context.makeMockServerPlayerInLevel();
         check(!io.github.foredayner.aibnf.network.AiNetworking.allowed(guest), "a non-operator is turned away");
         ServerPlayer op = opPlayer(context, context.absolutePos(new BlockPos(1, 1, 1)), 0f);
         check(io.github.foredayner.aibnf.network.AiNetworking.allowed(op), "an operator may use it");
@@ -496,7 +1109,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void blueprintPaperBuildsWhereClicked(GameTestHelper context) {
+    public void blueprintPaperBuildsWhereClicked(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(4, 1, 6));
         ServerPlayer player = opPlayer(context, origin, 180f); // facing north
@@ -529,7 +1142,7 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void objectItemSitsOnTheClickedBlockAndMinesBack(GameTestHelper context) {
+    public void objectItemSitsOnTheClickedBlockAndMinesBack(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
         ServerPlayer player = opPlayer(context, origin, 0f); // facing south
@@ -546,7 +1159,7 @@ public class AibGameTests {
         }
         check(!item.isEmpty() && item.is(io.github.foredayner.aibnf.content.AibContent.OBJECT_ITEM), "an object comes as an object item");
         check(io.github.foredayner.aibnf.ai.build.BlueprintStore.idOf(item) == null, "not a blueprint paper");
-        var data = item.getTag();
+        var data = item.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
         check(data.getIntArray("aib_icon").length == 256 && data.getIntArray("aib_icon")[200] == 0xFFCC2222, "the icon picture rides on the item");
 
         // The mock player is always in creative: the item is kept (survival takes one, like blocks).
@@ -582,7 +1195,74 @@ public class AibGameTests {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public static void placedBuildsShowTheirFrontToThePlayer(GameTestHelper context) {
+    public void readyMadeEffectsUseRealSoundsAndWorkFromAScript(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        for (var e : io.github.foredayner.aibnf.ai.build.EffectPresets.all().entrySet()) {
+            for (var s : io.github.foredayner.aibnf.ai.build.EffectPresets.build(e.getKey(), null)) {
+                check(s.sound.isEmpty() || net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(
+                    net.minecraft.resources.ResourceLocation.withDefaultNamespace(s.sound)), e.getKey() + ": no sound " + s.sound);
+            }
+        }
+        BuildPlan plan = Demo.plan(world, origin, player, """
+            ai.addCapsule('iron_block', 0, -0.1, 0, 0, 1.2, 0, 0.04)
+            ai.preset('attack', 'lightning')
+            ai.preset('attack', 'fire_slash', [scale: 1.2, sound: ''])
+            ai.preset('idle', 'flame_aura')
+            """, true);
+        check(plan.fx.attack.size() == io.github.foredayner.aibnf.ai.build.Spark.MAX_ATTACK, "layers up to the limit: " + plan.fx.attack.size());
+        check(plan.fx.idle.size() == 2, "the idle preset's two layers");
+        boolean wrong = false;
+        try {
+            Demo.plan(world, origin, player, "ai.addCapsule('iron_block', 0, -0.1, 0, 0, 1.2, 0, 0.04)\nai.preset('idle', 'holy')\n", true);
+        } catch (RuntimeException expected) {
+            wrong = true;
+        }
+        check(wrong, "an attack preset is refused for 'idle'");
+        context.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 600)
+    public void anObjectStillBeingPlacedCannotBeMinedAndRemovingItStopsIt(GameTestHelper context) {
+        ServerLevel world = context.getLevel();
+        BlockPos origin = context.absolutePos(new BlockPos(2, 1, 2));
+        ServerPlayer player = opPlayer(context, origin, 0f);
+        // 64 small cubes: placed 8 at a time, so it takes several ticks to appear.
+        String cubes = "for (int i = 0; i < 8; i++) {\n for (int j = 0; j < 8; j++) {\n"
+            + "  ai.addRoundBox('red_concrete', i * 0.3, 0, j * 0.3, 0.2, 0.2, 0.2, 0.02)\n }\n}\n";
+        BuildRecord record = BuildRecord.create("cubes", "TEST", "script", Demo.plan(world, origin, player, cubes));
+        check(record.plan.parts.size() > 40, "an object of several batches: " + record.plan.parts.size());
+        io.github.foredayner.aibnf.ai.build.BlueprintStore.give(player, record);
+        net.minecraft.world.item.ItemStack item = net.minecraft.world.item.ItemStack.EMPTY;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (io.github.foredayner.aibnf.ai.build.ObjectItems.idOf(player.getInventory().getItem(i)) != null) {
+                item = player.getInventory().getItem(i);
+            }
+        }
+        BlockPos clicked = origin.offset(0, -1, 3);
+        check(io.github.foredayner.aibnf.ai.build.ObjectItems.use(player, item, clicked), "placed from the item");
+        AABB area = new AABB(clicked).inflate(4);
+        context.runAfterDelay(2, () -> {
+            var boxes = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area, e -> true);
+            check(!boxes.isEmpty(), "the hitboxes come first");
+            String tag = io.github.foredayner.aibnf.ai.build.ObjectService.objectTag(boxes.get(0));
+            check(io.github.foredayner.aibnf.ai.build.ObjectBuilds.building(tag), "it is still being placed");
+            io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(player, boxes.get(0).getId(), true);
+            check(!boxes.get(0).isRemoved(), "it cannot be mined while being placed");
+            check(world.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area, e -> true).isEmpty(), "and nothing drops");
+            io.github.foredayner.aibnf.ai.build.ObjectService.removeByTag(player, tag); // Delete / the nearby list while it is placed
+            context.runAfterDelay(40, () -> {
+                int left = world.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, area, e -> e.getTags().contains(tag)).size();
+                check(left == 0, "the parts still waiting were not placed, " + left + " left");
+                check(!io.github.foredayner.aibnf.ai.build.ObjectBuilds.building(tag), "no longer being placed");
+                context.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void placedBuildsShowTheirFrontToThePlayer(GameTestHelper context) {
         ServerLevel world = context.getLevel();
         BlockPos origin = context.absolutePos(new BlockPos(1, 1, 4));
         ServerPlayer player = opPlayer(context, origin, 0f); // designed facing south: door on the near side

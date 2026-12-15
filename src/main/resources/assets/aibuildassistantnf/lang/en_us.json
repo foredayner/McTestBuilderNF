@@ -17,5 +17,12 @@
   "item.aibuildassistantnf.gear_helmet": "AI Helmet",
   "item.aibuildassistantnf.gear_hat": "AI Hat",
   "item.aibuildassistantnf.gear_chestplate": "AI Chestplate",
-  "item.aibuildassistantnf.gear_back": "AI Back Piece"
+  "item.aibuildassistantnf.gear_back": "AI Back Piece",
+  "item.aibuildassistantnf.gear_pants": "AI Pants",
+  "item.aibuildassistantnf.gear_shoes": "AI Shoes",
+  "item.aibuildassistantnf.paint": "AI Paint",
+  "item.aibuildassistantnf.smooth": "AI Smooth Shape",
+  "item.aibuildassistantnf.paint_75": "AI Paint (75%)",
+  "item.aibuildassistantnf.paint_50": "AI Paint (50%)",
+  "item.aibuildassistantnf.paint_25": "AI Paint (25%)"
 }

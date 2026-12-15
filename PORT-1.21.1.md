@@ -63,6 +63,22 @@ Unchanged: the AI providers and prompts, the Groovy sandbox and linter, build/ob
 props, effects, blueprints and 보관함, undo, multiplayer rules, config files (`config/ai_builder/`) and world
 data (`<world>/ai_builder/`).
 
+## Cosmetic and accessory mods (Farming Crossing 6)
+
+None of these is needed; with them installed, AI worn pieces (투구, 모자, 갑옷, 등 장식, 바지, 신발) work with them.
+The accessories (장갑, 반지, 팔찌, 허리띠, 목걸이) have no armour slot and are worn only in Curios slots:
+
+| Mod | What works |
+| --- | --- |
+| Curios API | Worn pieces go in Curios slots: 투구/모자 → `head`, 갑옷 → `body`, 등 장식 → `back` and `tail`, 바지 → `legs`, 신발 → `feet` (the last two only where a mod or the pack adds those slots); 장갑 → `hands`, 반지 → `ring`, 팔찌 → `bracelet`, 허리띠 → `belt`, 목걸이 → `necklace` (right-click puts one in a free slot). Players get `head`, `body`, `back`, `hands`, `ring`, `bracelet`, `belt` and `necklace` slots from this mod. Gloves are modelled on one arm and drawn on both; a ring or bracelet is drawn on the right hand (a second slot of its type: the left). A piece in a Curios slot is drawn on its body part, plays its idle effects, and follows the slot's show/hide button and cosmetic slot. It gives no armour there (looks only). |
+| Cosmetic Armor Reworked (and its fork) | What a player shows in an armour slot comes from the mod's cosmetic slot: an AI piece in a cosmetic slot is drawn and plays its effects; a vanilla or other mod's piece there hides the AI piece in the real slot; a hidden slot shows nothing. Read through the mod's API by reflection, so it is not needed to build. |
+| CosmeticArmours | Its pieces sit in Curios slots (`head`, `face`, `ears`, `tail`, `misc`); AI pieces can share `head` and `tail` and are drawn together with them. |
+| Weaver's Cosmetics | Its pieces are armour items drawn by GeckoLib; they are drawn next to AI pieces on other slots (checked on an armour stand). |
+
+`runSmokeClient` checks all four when their jars are in `run/smoke/mods/`: the AI wings in the Curios `back` slot, an AI hat in
+Cosmetic Armor Reworked's head slot over an AI helmet, a CosmeticArmours piece in the Curios `head` slot and a Weaver's
+Cosmetics piece on the armour stand; then every accessory in its Curios slot, close up (`8_accessories.png`).
+
 ## Known differences
 
 - Saved items from the 1.21.4 or 1.20.1 versions do not carry over (different mod id or item data).

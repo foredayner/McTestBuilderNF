@@ -685,16 +685,20 @@ public class AiController {
         }
         if (kind.worn() && plan.ops.isEmpty() && plan.isObject()) {
             double[] b = plan.partBounds();
-            double[] lim = switch (kind.slot) {
+            double[] lim = switch (kind.wear) {
                 case HEAD -> new double[] { -0.7, -0.25, -0.7, 0.7, 1.3, 0.7 };
                 case LEGS -> new double[] { -0.3, -0.95, -0.45, 0.6, 0.35, 0.45 };
                 case FEET -> new double[] { -0.3, -0.95, -0.5, 0.5, -0.1, 0.4 };
+                case ARMS -> new double[] { -0.3, -1.0, -0.4, 0.5, 0.25, 0.4 };
+                case HAND -> new double[] { -0.25, -0.95, -0.35, 0.4, -0.2, 0.35 };
                 default -> new double[] { -1.3, -1.1, -0.5, 1.3, 0.7, 1.0 };
             };
-            String part = switch (kind.slot) {
+            String part = switch (kind.wear) {
                 case HEAD -> "head";
                 case LEGS -> "leg";
                 case FEET -> "foot";
+                case ARMS -> "arm";
+                case HAND -> "hand";
                 default -> "torso";
             };
             String[] axis = { "x", "y", "z" };
@@ -916,13 +920,28 @@ public class AiController {
         ai.addRoundBox('white_concrete', -0.04, -0.6, -0.235, 0.08, 0.1, 0.02, 0.01)     // laces
         """;
 
+    public static final String EXAMPLE_GLOVES = """
+        // a leather glove for ONE arm (drawn mirrored on the other); the arm is x -0.125..0.125, y -0.75..0, the hand at the bottom
+        ai.addRoundBox('brown_terracotta', -0.15, -0.79, -0.15, 0.3, 0.3, 0.3, 0.04)     // the hand, a little past the arm
+        ai.addRoundBox('orange_terracotta', -0.16, -0.5, -0.16, 0.32, 0.1, 0.32, 0.03)   // cuff at the wrist
+        ai.addRoundBox('brown_concrete', 0.14, -0.72, -0.08, 0.03, 0.14, 0.16, 0.01)    // stitched patch on the outer side
+        """;
+
+    public static final String EXAMPLE_RING = """
+        // a gold ring with a red gem on ONE hand: a thin band around the bottom of the arm, the gem on the outer side
+        ai.addRoundBox('gold_block', -0.15, -0.7, -0.15, 0.3, 0.06, 0.3, 0.02)          // band
+        ai.addRoundBox('gold_block', 0.14, -0.71, -0.05, 0.04, 0.08, 0.1, 0.02)         // setting
+        ai.addEllipsoid('red_stained_glass', 0.19, -0.67, 0, 0.035, 0.04, 0.04)         // gem
+        """;
+
     /** Instructions for worn equipment (fixed part). */
     static final String WEAR_SYSTEM = """
             You are an expert 3D modeller of things people wear in Minecraft: hats, masks, costume and mascot heads,
-            helmets, glasses, hair, clothes, armour, backpacks, wings, capes, balloons and anything else asked for.
+            helmets, glasses, hair, clothes, armour, backpacks, wings, capes, balloons, gloves, rings, bracelets, belts,
+            necklaces and anything else asked for.
             Write ONLY executable Groovy using the `ai` API.
 
-            Model ONE worn item out of pieces. It is drawn on the wearer and moves with their head or torso.
+            Model ONE worn item out of pieces. It is drawn on the wearer and moves with their head, torso, legs or arms.
             Smooth shapes are drawn on a fine 1/32-block grid (a coarser one if the item is very big or busy).
 
             FRAME (units are blocks; +Y = up, -Z = the wearer's front, +X = the right side as seen by someone facing them):
@@ -936,6 +955,10 @@ public class AiController {
               at the bottom (y -0.75), the front is -Z and +X is the OUTER side of the leg (keep the inner side, x below
               -0.15, free: the other leg is there). Pants cover the leg from the hip down; shoes cover the bottom, from
               y -0.8 up, with the toe toward -Z.
+            - ARM items (gloves, rings, bracelets): model ONE arm, in the same frame as a leg: the arm is the box
+              x -0.125..0.125, y -0.75..0, z -0.125..0.125; (0, 0, 0) is the top centre of the arm (the shoulder), the hand
+              is the bottom (y -0.75 to -0.5), the front is -Z and +X is the OUTER side of the arm (the torso is beyond
+              x -0.15).
             - Pieces inside the body part are hidden, which is fine.
 
             SIZE (decide from what it is):
@@ -943,7 +966,8 @@ public class AiController {
             - Things that are naturally bigger (mascot or animal heads, big masks, big hair, tall hats, wings) may be
               bigger: a mask or costume head can be about 1.5 times the head, with its face features standing out.
             - Normal limits: HEAD x and z -0.7..0.7, y -0.25..1.3; CHEST x -1.3..1.3, y -1.1..0.7, z -0.5..1.0;
-              LEGS x -0.3..0.6, y -0.95..0.35, z -0.45..0.45; FEET x -0.3..0.5, y -0.95..-0.1, z -0.5..0.4.
+              LEGS x -0.3..0.6, y -0.95..0.35, z -0.45..0.45; FEET x -0.3..0.5, y -0.95..-0.1, z -0.5..0.4;
+              ARMS x -0.3..0.5, y -1.0..0.25, z -0.4..0.4; one HAND x -0.25..0.4, y -0.95..-0.2, z -0.35..0.35.
             - Only if the request asks for it to be big (big, huge, giant, 거대한, 큰, or a size in blocks, e.g. a
               4-block balloon floating above the head): call ai.oversize() first; then it may be up to 5 blocks in each
               direction, within 6 blocks of (0, 0, 0). Something floating above is held by a thin string (ai.addTube).
@@ -1303,18 +1327,22 @@ public class AiController {
             style = PIXEL_STYLE;
         }
         if (kind.worn()) {
-            boolean legs = kind.slot == net.minecraft.world.entity.EquipmentSlot.LEGS || kind.slot == net.minecraft.world.entity.EquipmentSlot.FEET;
+            boolean legs = kind.wear.limb();
             String system = pixel
                 ? WEAR_SYSTEM.formatted(shapes, style, (legs ? EXAMPLE_PIXEL_PANTS : EXAMPLE_PIXEL_HELMET).strip(),
                     EXAMPLE_PIXEL_WINGS.strip(), (legs ? EXAMPLE_PIXEL_HELMET : EXAMPLE_PIXEL_PANTS).strip())
+                : kind.wear.arm()
+                ? WEAR_SYSTEM.formatted(shapes, style, EXAMPLE_GLOVES.strip(), EXAMPLE_RING.strip(), EXAMPLE_PANTS.strip())
                 : legs
                 ? WEAR_SYSTEM.formatted(shapes, style, EXAMPLE_PANTS.strip(), EXAMPLE_SHOES.strip(), EXAMPLE_HAT.strip())
                 : WEAR_SYSTEM.formatted(shapes, style, EXAMPLE_HELMET.strip(), EXAMPLE_HAT.strip(), EXAMPLE_WINGS.strip());
             String user = "Equipment kind: " + kind.id() + " (" + kind.korean + "), worn on the "
-                + switch (kind.slot) {
+                + switch (kind.wear) {
                     case HEAD -> "HEAD";
                     case LEGS -> "LEGS (model one leg)";
                     case FEET -> "FEET (model one foot)";
+                    case ARMS -> "ARMS (model one arm and its hand; it is copied, mirrored, onto the other arm)";
+                    case HAND -> "one HAND (an ARM item, not copied to the other arm; small)";
                     default -> "CHEST (torso)";
                 }
                 + ". What this kind covers (the request decides what it actually is): " + kind.guide

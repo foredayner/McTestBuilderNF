@@ -80,6 +80,22 @@ public final class Demo {
             + "ai.addTube('iron_block', [[0, 2.45, 0], [-0.6, 2.6, 0], [-1.3, 2.45, 0], [-1.72, 2.12, 0]], 0.12, 0.02)\n";
 
     /** A 4-block balloon on a string, floating above the head: worn on the back, asked to be big. */
+    /** A belt with a buckle and a pouch (worn on the torso, around the waist). */
+    public static final String BELT =
+        "ai.addRoundBox('brown_terracotta', -0.28, -0.76, -0.16, 0.56, 0.13, 0.32, 0.03)\n"
+            + "ai.addRoundBox('gold_block', -0.07, -0.77, -0.19, 0.14, 0.15, 0.04, 0.02)\n"
+            + "ai.addRoundBox('brown_wool', 0.12, -0.92, -0.2, 0.14, 0.17, 0.08, 0.03)\n";
+
+    /** A chain necklace with a blue pendant (worn on the torso). */
+    public static final String NECKLACE =
+        "ai.addTube('gold_block', [[-0.13, 0, 0.1], [-0.17, -0.02, -0.14], [0, -0.22, -0.16], [0.17, -0.02, -0.14], [0.13, 0, 0.1]], 0.015)\n"
+            + "ai.addEllipsoid('light_blue_stained_glass', 0, -0.28, -0.17, 0.06, 0.07, 0.03)\n";
+
+    /** A beaded bracelet (worn on one wrist). */
+    public static final String BRACELET =
+        "ai.addRoundBox('purple_concrete', -0.15, -0.58, -0.15, 0.3, 0.08, 0.3, 0.03)\n"
+            + "ai.addEllipsoid('white_concrete', 0.16, -0.54, 0, 0.04, 0.04, 0.04)\n";
+
     public static final String BALLOON =
         "ai.oversize()\n"
             + "ai.addRoundBox('brown_terracotta', -0.27, -0.45, -0.15, 0.54, 0.06, 0.3, 0.02)\n"

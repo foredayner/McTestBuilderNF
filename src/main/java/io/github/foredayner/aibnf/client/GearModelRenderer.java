@@ -116,19 +116,25 @@ public final class GearModelRenderer implements SpecialModelRenderer<GearModelRe
     public static float reachOf(net.minecraft.world.entity.LivingEntity entity) {
         float reach = 0;
         for (net.minecraft.world.entity.EquipmentSlot slot : REACH_SLOTS) {
-            ItemStack stack = entity.getItemBySlot(slot);
-            if (stack.getItem() instanceof io.github.foredayner.aibnf.content.GearItem) {
-                Model model = modelFor(stack);
-                if (model != null) {
-                    reach = Math.max(reach, model.reach());
-                }
-            }
+            reach = Math.max(reach, reachOf(entity.getItemBySlot(slot)));
+        }
+        for (WornGear.Piece piece : WornGear.of(entity)) {
+            reach = Math.max(reach, reachOf(piece.stack()));
         }
         return reach;
     }
 
+    private static float reachOf(ItemStack stack) {
+        if (stack.getItem() instanceof io.github.foredayner.aibnf.content.GearItem) {
+            Model model = modelFor(stack);
+            if (model != null) {
+                return model.reach();
+            }
+        }
+        return 0;
+    }
+
     private static final net.minecraft.world.entity.EquipmentSlot[] REACH_SLOTS = {
-        net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
         net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.OFFHAND };
 
 

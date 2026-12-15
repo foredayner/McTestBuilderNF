@@ -10,6 +10,14 @@ All notable changes to this project are documented here.
   (prop presets, gear effects and bows, pants and shoes, damage numbers, outdoor helpers, the guide).
   See PORT-1.21.1.md. The 1.20.1 Forge / NeoForge version moved to the `mc1.20.1` branch.
 
+### Added
+
+- Works with Curios API, Cosmetic Armor Reworked, CosmeticArmours and Weaver's Cosmetics (all optional):
+  worn AI pieces can go in Curios slots and in cosmetic armour slots, and are drawn and play their effects there.
+- Accessories, each in its own Curios slot: 장갑 (gloves, `hands`), 반지 (ring, `ring`), 팔찌 (bracelet, `bracelet`),
+  허리띠 (belt, `belt`) and 목걸이 (necklace, `necklace`). Gloves are drawn on both hands, rings and bracelets on one
+  (a second ring slot: the other hand). Right-click puts one in a free slot. They need Curios.
+
 ## [1.0.2] - 2026-07-17
 
 ### Changed

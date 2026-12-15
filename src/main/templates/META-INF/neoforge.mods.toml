@@ -33,3 +33,11 @@ type="required"
 versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
+
+# Works with these when they are installed (Farming Crossing 6 has them); none is needed.
+[[dependencies.${mod_id}]]
+modId="curios"
+type="optional"
+versionRange="[9,)"
+ordering="NONE"
+side="BOTH"

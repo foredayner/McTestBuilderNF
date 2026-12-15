@@ -115,7 +115,7 @@ server and the client of the player who builds. That player needs operator level
 - **Ollama**: `keep_alive` (Settings > "Keep model loaded", default 30 min) so the model is not
   unloaded after 5 minutes, and `num_ctx` 8192 so the long build prompt is not cut off.
 
-## API for other mods (io.github.foredayner.aibnf.api.AiBuildApi, version 2)
+## API for other mods (com.example.api.AiBuildApi, version 2)
 
 Used by the scenario map builder (a separate mod that needs this one):
 - `ask(server, prompt, model)`: any question to the configured provider (another model of it if given).

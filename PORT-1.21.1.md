@@ -1,0 +1,70 @@
+# Minecraft 1.21.1 NeoForge port
+
+This repository ports **AI Build Assistant** from Minecraft 1.21.4 Fabric
+([foredayner/McTestBuilder](https://github.com/foredayner/McTestBuilder), version 1.0.3) to **Minecraft 1.21.1 NeoForge**.
+The 1.21.4 version is itself a port of [Minecraft-AI-Build-Assistant](https://github.com/Fyzugx-Lab/Minecraft-AI-Build-Assistant)
+by Fyzugx-Lab (CC0 1.0). All credit for the mod goes to the original authors.
+
+Features are the same as the 1.21.4 Fabric version (see [PORT-1.21.4.md](PORT-1.21.4.md)).
+The older 1.20.1 Forge / NeoForge port is kept on the [`mc1.20.1`](https://github.com/foredayner/McTestBuilderNF/tree/mc1.20.1) branch.
+
+## Install
+
+1. Install **NeoForge 21.1.x** for Minecraft 1.21.1.
+2. Put `AIBuildAssistantNF-<version>.jar` (not the `-sources` one) into `mods/` on **both** the server
+   and every player's game. Groovy (which runs the AI's build scripts) is bundled inside the jar.
+3. The AI 공방 (O key) is for operators (permission level 2); in singleplayer, turn cheats on.
+
+No other mods are needed.
+
+## Build
+
+Java 21. `./gradlew build` makes `build/libs/AIBuildAssistantNF-<version>.jar`.
+
+| Task | What it does |
+| --- | --- |
+| `./gradlew build` | compile, unit tests (78), jar |
+| `./gradlew runClient` / `runServer` | play in a dev game |
+| `./gradlew runGameTestServer` | 34 in-world server tests (build pipeline, undo, objects, props, gear, effects, bows, permissions, two players) |
+| `./gradlew runSmokeClient` | opens a flat world, equips AI gear, takes screenshots, quits (CI runs it under xvfb) |
+
+CI (GitHub Actions) runs all of these on every push, pushes logs and screenshots to the `ci-logs` branch,
+and publishes the jar to the `mc1.21.1-latest` release from `main`.
+
+## How the sources were made
+
+The 1.21.4 sources (Yarn names) were converted to Mojang's official names with Loom's `migrateMappings`,
+then the loader parts were rewritten for NeoForge and the game API differences between 1.21.4 and 1.21.1 fixed.
+
+## What changed from 1.21.4 Fabric
+
+| Area | 1.21.4 Fabric | 1.21.1 NeoForge |
+| --- | --- | --- |
+| Toolchain | Loom, Yarn names | ModDevGradle 2, Mojang names, Java 21 |
+| Mod id / package | `minecraft-ai-build-assistant`, `com.example` | `aibuildassistantnf` (NeoForge ids cannot have `-`), `io.github.foredayner.aibnf` |
+| Entry points | `ModInitializer`, `ClientModInitializer` | `@Mod` class; client setup only on the client (`AiBuildAssistantClient.init`) |
+| Registration | `Registry.register` at init | `RegisterEvent` |
+| Networking | Fabric `PayloadTypeRegistry` / `ServerPlayNetworking` / `ClientPlayNetworking` | same payload records and stream codecs, registered with `RegisterPayloadHandlersEvent` (`network/Net`, `client/network/ClientNet`); the channel is optional, so vanilla players can still join |
+| Events | Fabric callbacks | NeoForge events: server tick, entity join, chat, commands, right-click block, login/logout, client tick, key mappings, GUI layers, level render stage, colour handlers |
+| Gear stats | copied components (tool, attributes, enchantable, repairable, equippable) | tool / attributes / durability components copied; enchantability, repair and tool actions passed to the iron vanilla item; worn kinds are `GearWornItem` (`Equipable`) with the armour item's protection |
+| Item looks | "special" item models (`items/*.json` + `SpecialModelRenderer`) | `builtin/entity` item models + NeoForge `IClientItemExtensions` (`AibItemRenderer`), display transforms copied from vanilla handheld / bow / generated / block |
+| Painted pieces | `items/paint*.json` with a dye tint | item colour handler reading the dye component |
+| Worn gear | Fabric `ArmorRenderer` | a `RenderLayer` added to every humanoid renderer and player skin |
+| Arm motions | mixins on render states (1.21.2+) | one mixin on `HumanoidModel.setupAttackAnimation`, which gets the entity in 1.21.1 |
+| Culling of big gear | `EntityRenderer.getBoundingBoxForCulling` | `Entity.getBoundingBoxForCulling` |
+| Arrows | `ArrowRenderState` | `ArrowRenderer.render(entity, ...)` |
+| Damage numbers | wrap `LivingEntity.hurtServer` | wrap `LivingEntity.hurt` (server side only) |
+| 3D pictures | `GuiGraphics.drawSpecial`, field made writable by an access widener | the screen's buffer source; access transformer for `Minecraft.mainRenderTarget` |
+| Groovy | plain class path | bundled with Jar-in-Jar; scripts compile with the mod's class loader |
+| Server tests | Fabric game tests | NeoForge `@GameTestHolder` (structure `aibuildassistantnf:empty`) |
+| Client tests | Fabric client game tests (screenshots, model bench) | `runSmokeClient` (the mod drives the game itself when `-Daib.smoketest=true`); the AI model bench is not ported |
+
+Unchanged: the AI providers and prompts, the Groovy sandbox and linter, build/object/gear pipelines,
+props, effects, blueprints and 보관함, undo, multiplayer rules, config files (`config/ai_builder/`) and world
+data (`<world>/ai_builder/`).
+
+## Known differences
+
+- Saved items from the 1.21.4 or 1.20.1 versions do not carry over (different mod id or item data).
+- Other mods that use the building API (`AiBuildApi`, e.g. the scenario map builder) must use the package
+  `io.github.foredayner.aibnf.api` instead of `com.example.api`.

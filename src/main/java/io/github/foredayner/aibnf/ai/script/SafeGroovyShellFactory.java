@@ -75,7 +75,8 @@ public final class SafeGroovyShellFactory {
         CompilerConfiguration configuration = new CompilerConfiguration();
         configuration.setScriptBaseClass(AiBuildScriptBase.class.getName());
         configuration.addCompilationCustomizers(buildSecureAstCustomizer());
-        return new GroovyShell(binding, configuration);
+        // The mod's own class loader: NeoForge loads mods in a layer the thread's loader cannot see.
+        return new GroovyShell(SafeGroovyShellFactory.class.getClassLoader(), binding, configuration);
     }
 
     private static SecureASTCustomizer buildSecureAstCustomizer() {

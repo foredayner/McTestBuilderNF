@@ -126,7 +126,7 @@ public final class Preview3d {
     private static final List<Pending> MISSED = new ArrayList<>();
 
     private static void debug(String s) {
-        if (System.getProperty("fabric.client.gametest") != null || Boolean.getBoolean("aib.debug3d")) {
+        if (Boolean.getBoolean("aib.smoketest") || Boolean.getBoolean("aib.debug3d")) {
             System.out.println("[3D] " + s);
         }
     }

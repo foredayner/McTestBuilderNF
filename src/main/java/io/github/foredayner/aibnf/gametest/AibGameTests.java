@@ -1241,6 +1241,8 @@ public class AibGameTests {
             }
         }
         BlockPos clicked = origin.offset(0, -1, 3);
+        // Placed through the queue a batch at a time (other tests may have left it placing at once).
+        io.github.foredayner.aibnf.config.AiBuilderConfig.get().ticksPerBlock = 2;
         check(io.github.foredayner.aibnf.ai.build.ObjectItems.use(player, item, clicked), "placed from the item");
         AABB area = new AABB(clicked).inflate(4);
         context.runAfterDelay(2, () -> {

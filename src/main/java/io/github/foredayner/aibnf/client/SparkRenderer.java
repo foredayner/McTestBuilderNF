@@ -164,9 +164,8 @@ public final class SparkRenderer {
                         continue;
                     }
                     GearKind kind = ((GearItem) stack.getItem()).kind();
-                    boolean armorSlot = slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND;
-                    if (kind.worn() != armorSlot || (kind.worn() && kind.slot != slot)) {
-                        continue; // a worn piece only counts where it is worn; hand items only in hands
+                    if (kind.worn()) {
+                        continue; // hand items only in hands; worn pieces come from WornGear below
                     }
                     for (int i = 0; i < fx.idle.size(); i++) {
                         Spark s = fx.idle.get(i);
@@ -175,6 +174,18 @@ public final class SparkRenderer {
                             anchor = "item_off";
                         }
                         emitOrFollow(entity, s, anchor, slot.name() + i, time, now);
+                    }
+                }
+                // Worn pieces: armour slots (or Cosmetic Armor Reworked's look) and Curios slots.
+                for (WornGear.Piece piece : WornGear.of(living)) {
+                    Spark.Effects fx = effectsOf(piece.stack());
+                    if (fx == null || fx.idle.isEmpty()) {
+                        continue;
+                    }
+                    for (int i = 0; i < fx.idle.size(); i++) {
+                        Spark s = fx.idle.get(i);
+                        String anchor = !s.anchor.isEmpty() ? s.anchor : defaultAnchor(piece.kind(), piece.kind().slot);
+                        emitOrFollow(entity, s, anchor, piece.key() + i, time, now);
                     }
                 }
             } else if (entity instanceof AibArrowEntity arrow && arrow.isFlying()) {

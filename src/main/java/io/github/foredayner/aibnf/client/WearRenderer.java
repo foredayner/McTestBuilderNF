@@ -27,12 +27,12 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
  * <p>The AI designs with +Y up; entity models have +Y down, so the model is flipped on Y (which
  * also turns its faces inside out, hence a no-cull layer).
  *
+ * <p>Pieces in Cosmetic Armor Reworked's cosmetic slots and in Curios slots are drawn too (see {@link WornGear}).
+ *
  * <p>1.21.4 (Fabric) hooks this in as an armour renderer; on NeoForge it is an extra layer added
  * to every renderer that draws a humanoid model.
  */
 public final class WearRenderer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
-
-    private static final EquipmentSlot[] SLOTS = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
     public WearRenderer(RenderLayerParent<T, M> parent) {
         super(parent);
@@ -63,16 +63,14 @@ public final class WearRenderer<T extends LivingEntity, M extends HumanoidModel<
     @Override
     public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, T entity, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        for (EquipmentSlot slot : SLOTS) {
-            renderSlot(matrices, vertexConsumers, entity.getItemBySlot(slot), slot, light, getParentModel());
+        for (WornGear.Piece piece : WornGear.of(entity)) {
+            renderPiece(matrices, vertexConsumers, piece.stack(), piece.kind().slot, light, getParentModel());
         }
     }
 
-    private static void renderSlot(PoseStack matrices, MultiBufferSource vertexConsumers, ItemStack stack, EquipmentSlot slot,
-                                   int light, HumanoidModel<?> contextModel) {
-        if (!(stack.getItem() instanceof io.github.foredayner.aibnf.content.GearItem gear) || gear.kind().slot != slot) {
-            return;
-        }
+    /** One piece on the body part of its kind (whether it sits in an armour, cosmetic or Curios slot). */
+    private static void renderPiece(PoseStack matrices, MultiBufferSource vertexConsumers, ItemStack stack, EquipmentSlot slot,
+                                    int light, HumanoidModel<?> contextModel) {
         GearModelRenderer.Model model = GearModelRenderer.modelFor(stack);
         if (model == null || model.parts().isEmpty()) {
             return;

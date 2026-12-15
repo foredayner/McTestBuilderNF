@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "aibuildassistantnf:gear_pants",
+      "required": false
+    }
+  ]
+}

@@ -33,6 +33,8 @@ Minecraft world: buildings out of blocks, small objects and equipment out of dis
 - **Equipment**: swords, axes, bows, staffs... and worn pieces (helmets, hats, armour, back items), drawn as
   the AI's 3D model, with iron stats of their kind, optional colour-dot effects and attack motions.
 - **보관함**: every design is saved; take any of them out again as a blueprint, object item or gear item.
+- **Cosmetic mods**: worn AI pieces work with Curios API (accessory slots) and Cosmetic Armor Reworked (cosmetic armour slots), and
+  are drawn together with CosmeticArmours and Weaver's Cosmetics pieces (all optional; see PORT-1.21.1.md).
 - **Multiplayer**: talking to the AI and changing settings is for operators only (checked by the server);
   everyone can use what was made.
 

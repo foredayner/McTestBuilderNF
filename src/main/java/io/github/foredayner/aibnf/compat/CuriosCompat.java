@@ -24,6 +24,11 @@ public final class CuriosCompat {
         }
     }
 
+    /** Puts a stack in the first empty slot of a Curios type; false without Curios or without a free slot. */
+    public static boolean equipInFreeSlot(LivingEntity entity, String slot, ItemStack stack) {
+        return LOADED && slot != null && CuriosAccess.equipInFreeSlot(entity, slot, stack);
+    }
+
     /** Puts a stack in a Curios slot; false without Curios or without that slot. */
     public static boolean equip(LivingEntity entity, String slot, int index, ItemStack stack) {
         return LOADED && CuriosAccess.equip(entity, slot, index, stack);

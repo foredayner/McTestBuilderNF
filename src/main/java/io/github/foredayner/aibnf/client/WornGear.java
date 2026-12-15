@@ -20,6 +20,15 @@ public final class WornGear {
 
     /** One worn piece; {@code key} tells the pieces of one wearer apart. */
     public record Piece(ItemStack stack, GearKind kind, String key) {
+        /** In the second (or fourth...) slot of its Curios type: a second ring goes on the other hand. */
+        public boolean secondSlot() {
+            int slash = key.lastIndexOf('/');
+            try {
+                return key.startsWith("curios/") && slash > 0 && Integer.parseInt(key.substring(slash + 1)) % 2 == 1;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
     }
 
     private static final EquipmentSlot[] ARMOR = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };

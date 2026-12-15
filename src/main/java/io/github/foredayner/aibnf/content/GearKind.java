@@ -67,7 +67,7 @@ public enum GearKind {
         "something on or around the top of the head that leaves the face (front, y 0.05-0.4) free: hats, caps, "
             + "crowns, hoods, ears, hair, headphones, glasses pushed up, a halo; mostly from about y = 0.35 up."),
     CHESTPLATE("갑옷", Items.IRON_CHESTPLATE, Items.IRON_CHESTPLATE, EquipmentSlot.CHEST,
-        "something worn on the torso: clothes, a jacket, a vest, a costume body, armour, a necklace, a scarf; "
+        "something worn on the torso: clothes, a jacket, a vest, a costume body, armour, a scarf; "
             + "0.02-0.06 outside the torso box, shoulder parts may stick out to x = +-0.4."),
     BACK("등 장식", Items.LEATHER_CHESTPLATE, Items.ELYTRA, EquipmentSlot.CHEST,
         "something on the back or behind or above the wearer: wings, a backpack, a cape, a shell, a tail, a balloon "
@@ -81,10 +81,65 @@ public enum GearKind {
         "something worn on the feet: shoes, boots, sneakers, sandals, socks, slippers, skates, fins. Model ONE foot "
             + "(it is copied, mirrored, onto the other one): the sole at y = -0.75 (the bottom of the leg) and a little "
             + "under it (to -0.8), the toe sticking out to the front (-Z, to about -0.25), boots going up the leg (to "
-            + "y -0.4 or higher).");
+            + "y -0.4 or higher)."),
 
-    /** Where it is worn (head or chest), or null for hand-held equipment. */
+    // Accessories: no armour and no vanilla slot; with Curios installed each goes in its own Curios slot.
+    GLOVES("장갑", Items.LEATHER, Items.LEATHER, Wear.ARMS, "hands",
+        "something worn on the hands: gloves, gauntlets, mittens, claws, boxing gloves, paws. Model ONE arm (it is "
+            + "copied, mirrored, onto the other arm): the hand is the bottom of the arm, y -0.75 to -0.5; fitted parts "
+            + "0.02-0.06 outside the arm box, a little past its bottom (to -0.8); gauntlets may go up the forearm to "
+            + "y -0.3 and claws may stick out below."),
+    RING("반지", Items.GOLD_NUGGET, Items.GOLD_NUGGET, Wear.HAND, "ring",
+        "a ring worn on one hand (drawn on the right hand; a second ring slot puts it on the left): a thin band "
+            + "around the arm box near its bottom (y -0.7 to -0.62), 0.02-0.03 outside it, with a gem, seal or "
+            + "ornament on the outer side (+X) or the front (-Z). Small: keep it within 0.25 of the band."),
+    BRACELET("팔찌", Items.CHAIN, Items.CHAIN, Wear.HAND, "bracelet",
+        "something around one wrist (drawn on the right arm): a bracelet, bangle, wristband, watch, beads, a "
+            + "charm chain: a band around the arm box at y -0.6 to -0.48, 0.02-0.04 outside it, with beads, "
+            + "charms or a watch face on the outer side (+X) or the front (-Z)."),
+    BELT("허리띠", Items.LEAD, Items.LEAD, Wear.TORSO, "belt",
+        "something around the waist: a belt, sash, obi, tool belt, holster, sword belt: a band around the bottom "
+            + "of the torso (y -0.75 to -0.62), 0.02-0.05 outside it, a buckle or knot on the front (-Z); pouches, "
+            + "a sheath, tools or a sash end may hang from it (down to y -1.1)."),
+    NECKLACE("목걸이", Items.STRING, Items.AMETHYST_SHARD, Wear.TORSO, "necklace",
+        "something around the neck: a necklace, pendant, amulet, chain, collar, medal, bow tie, tie: a thin "
+            + "chain over the top of the torso (around y -0.02, from the back +Z round to the front -Z) hanging "
+            + "down the front, a pendant or medal on the chest around y -0.2 to -0.4, 0.03-0.06 in front of the "
+            + "torso (z about -0.16).");
+
+    /** Which body part a worn piece is drawn on (and modelled around). */
+    public enum Wear {
+        HEAD, TORSO, LEGS, FEET,
+        /** Both arms: modelled on one arm, drawn mirrored on the other. */
+        ARMS,
+        /** One hand: modelled on one arm, drawn on the right one (a second Curios slot: the left). */
+        HAND;
+
+        static Wear of(EquipmentSlot slot) {
+            return switch (slot) {
+                case HEAD -> HEAD;
+                case LEGS -> LEGS;
+                case FEET -> FEET;
+                default -> TORSO;
+            };
+        }
+
+        /** Modelled on one limb, with +X on its outer side. */
+        public boolean limb() {
+            return this == LEGS || this == FEET || this == ARMS || this == HAND;
+        }
+
+        public boolean arm() {
+            return this == ARMS || this == HAND;
+        }
+    }
+
+    /** The armour slot it is worn in, or null for hand-held equipment and accessories. */
     public final EquipmentSlot slot;
+    /** The body part it is worn on, or null for hand-held equipment. */
+    public final Wear wear;
+    /** The Curios slot type it fits (also listed in data/curios/tags/item), or null. */
+    public final String curios;
 
     /** Shown in the UI and the item name. */
     public final String korean;
@@ -96,19 +151,35 @@ public enum GearKind {
     public final String guide;
 
     GearKind(String korean, Item base, Item icon, String guide) {
-        this(korean, base, icon, null, guide);
+        this(korean, base, icon, null, null, null, guide);
     }
 
     GearKind(String korean, Item base, Item icon, EquipmentSlot slot, String guide) {
+        this(korean, base, icon, slot, Wear.of(slot), null, guide);
+    }
+
+    GearKind(String korean, Item base, Item icon, Wear wear, String curios, String guide) {
+        this(korean, base, icon, null, wear, curios, guide);
+    }
+
+    GearKind(String korean, Item base, Item icon, EquipmentSlot slot, Wear wear, String curios, String guide) {
         this.korean = korean;
         this.base = base;
         this.icon = icon;
         this.slot = slot;
+        this.wear = wear;
+        this.curios = curios;
         this.guide = guide;
     }
 
+    /** Worn on the body (armour or accessory) rather than held. */
     public boolean worn() {
-        return slot != null;
+        return wear != null;
+    }
+
+    /** Worn only in a Curios slot (no armour slot). */
+    public boolean accessory() {
+        return wear != null && slot == null;
     }
 
     public String id() {

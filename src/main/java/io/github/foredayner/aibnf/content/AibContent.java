@@ -78,6 +78,7 @@ public final class AibContent {
                     settings.attributes(armor.getDefaultAttributeModifiers());
                 }
                 Item item = kind == GearKind.BOW ? new GearBowItem(settings)
+                    : kind.accessory() ? new GearAccessoryItem(kind, settings)
                     : kind.worn() ? new GearWornItem(kind, settings) : new GearToolItem(kind, settings);
                 GEAR.put(kind, item);
                 helper.register(ResourceLocation.fromNamespaceAndPath(AiBuildAssistantMod.MOD_ID, "gear_" + kind.id()), item);

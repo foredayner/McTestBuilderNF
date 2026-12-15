@@ -184,7 +184,7 @@ public final class SparkRenderer {
                     }
                     for (int i = 0; i < fx.idle.size(); i++) {
                         Spark s = fx.idle.get(i);
-                        String anchor = !s.anchor.isEmpty() ? s.anchor : defaultAnchor(piece.kind(), piece.kind().slot);
+                        String anchor = !s.anchor.isEmpty() ? s.anchor : defaultAnchor(piece.kind(), null);
                         emitOrFollow(entity, s, anchor, piece.key() + i, time, now);
                     }
                 }
@@ -234,16 +234,13 @@ public final class SparkRenderer {
         if (!kind.worn()) {
             return "item";
         }
-        if (kind.slot == EquipmentSlot.HEAD) {
-            return "head";
-        }
-        if (kind.slot == EquipmentSlot.LEGS) {
-            return "legs";
-        }
-        if (kind.slot == EquipmentSlot.FEET) {
-            return "feet";
-        }
-        return kind == GearKind.BACK ? "back" : "body";
+        return switch (kind.wear) {
+            case HEAD -> "head";
+            case LEGS -> "legs";
+            case FEET -> "feet";
+            case ARMS, HAND -> "item"; // at the (main) hand
+            default -> kind == GearKind.BACK ? "back" : "body";
+        };
     }
 
     private static Vec3 lookOf(Entity entity) {

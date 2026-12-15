@@ -35,6 +35,23 @@ final class CuriosAccess {
         });
     }
 
+    static boolean equipInFreeSlot(LivingEntity entity, String slot, ItemStack stack) {
+        return CuriosApi.getCuriosInventory(entity).map(inv -> {
+            ICurioStacksHandler handler = inv.getCurios().get(slot);
+            if (handler == null) {
+                return false;
+            }
+            IDynamicStackHandler stacks = handler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++) {
+                if (stacks.getStackInSlot(i).isEmpty()) {
+                    stacks.setStackInSlot(i, stack);
+                    return true;
+                }
+            }
+            return false;
+        }).orElse(false);
+    }
+
     /** Puts a stack in a Curios slot (used by the client smoke test). */
     static boolean equip(LivingEntity entity, String slot, int index, ItemStack stack) {
         return CuriosApi.getCuriosInventory(entity).map(inv -> {

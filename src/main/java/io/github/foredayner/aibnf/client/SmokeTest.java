@@ -104,7 +104,27 @@ public final class SmokeTest {
             case 300 -> shot(mc, "6_ai_prompt_screen");
             case 310 -> mc.setScreen(new AiSettingsScreen(null));
             case 330 -> shot(mc, "7_ai_settings_screen");
-            case 340 -> {
+            case 332 -> {
+                if (io.github.foredayner.aibnf.compat.CuriosCompat.LOADED) {
+                    // Accessories in their Curios slots, up close: empty hands, zoomed in on the front.
+                    mc.setScreen(null);
+                    mc.getSingleplayerServer().execute(() -> {
+                        ServerPlayer player = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
+                        player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                        player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                    });
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                    mc.options.fov().set(45);
+                    mc.player.setYRot(20);
+                    mc.player.setXRot(-25);
+                }
+            }
+            case 345 -> {
+                if (io.github.foredayner.aibnf.compat.CuriosCompat.LOADED) {
+                    shot(mc, "8_accessories");
+                }
+            }
+            case 350 -> {
                 log("done: " + TAKEN);
                 mc.stop();
             }
@@ -185,6 +205,16 @@ public final class SmokeTest {
             if (!horns.isEmpty()) {
                 log("cosmeticarmours in curios head slot: " + io.github.foredayner.aibnf.compat.CuriosCompat.equip(player, "head", 0, horns));
             }
+            // AI accessories, each in its own Curios slot.
+            String[][] accessories = {
+                { "gloves", AiController.EXAMPLE_GLOVES, "hands" }, { "ring", AiController.EXAMPLE_RING, "ring" },
+                { "bracelet", Demo.BRACELET, "bracelet" }, { "belt", Demo.BELT, "belt" }, { "necklace", Demo.NECKLACE, "necklace" } };
+            for (String[] a : accessories) {
+                log("curios " + a[2] + " slot: " + io.github.foredayner.aibnf.compat.CuriosCompat.equipInFreeSlot(player, a[2],
+                    GearItems.stackFor(gear(world, at, player, a[1], a[0]))));
+            }
+            log("second ring (left hand): " + io.github.foredayner.aibnf.compat.CuriosCompat.equipInFreeSlot(player, "ring",
+                GearItems.stackFor(gear(world, at, player, AiController.EXAMPLE_RING, "ring"))));
         }
         if (io.github.foredayner.aibnf.compat.CosArmorCompat.LOADED) {
             log("cosmetic armor head slot: " + io.github.foredayner.aibnf.compat.CosArmorCompat.setCosmetic(player, EquipmentSlot.HEAD,

@@ -6,6 +6,11 @@
   "slots": [
     "head",
     "body",
-    "back"
+    "back",
+    "hands",
+    "ring",
+    "bracelet",
+    "belt",
+    "necklace"
   ]
 }

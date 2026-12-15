@@ -532,6 +532,29 @@ public class AibGameTests {
             var eq = net.minecraft.world.item.Equipable.get(io.github.foredayner.aibnf.ai.build.GearItems.stackFor(r));
             check(eq != null && eq.getEquipmentSlot() == kind.slot, kind + " goes in its slot: " + (eq == null ? null : eq.getEquipmentSlot()));
         }
+        // Accessories: modelled on one arm or on the torso, no armour slot, each in its own Curios slot.
+        String[][] accessories = {
+            { "gloves", io.github.foredayner.aibnf.ai.AiController.EXAMPLE_GLOVES, "hands" },
+            { "ring", io.github.foredayner.aibnf.ai.AiController.EXAMPLE_RING, "ring" },
+            { "bracelet", Demo.BRACELET, "bracelet" },
+            { "belt", Demo.BELT, "belt" },
+            { "necklace", Demo.NECKLACE, "necklace" } };
+        for (String[] a : accessories) {
+            var kind = io.github.foredayner.aibnf.content.GearKind.of(a[0]);
+            check(kind.id().equals(a[0]) && kind.accessory() && a[2].equals(kind.curios), a[0] + " is an accessory for the " + a[2] + " slot");
+            BuildPlan plan = Demo.plan(world, origin, player, a[1], true);
+            check(io.github.foredayner.aibnf.ai.AiController.gearProblem(plan, kind) == null,
+                a[0] + " example fits: " + io.github.foredayner.aibnf.ai.AiController.gearProblem(plan, kind));
+            BuildRecord r = BuildRecord.create(a[0], "TEST", "script", plan);
+            r.kind = "gear";
+            r.gear = a[0];
+            net.minecraft.world.item.ItemStack st = io.github.foredayner.aibnf.ai.build.GearItems.stackFor(r);
+            check(st.getItem() instanceof io.github.foredayner.aibnf.content.GearAccessoryItem, a[0] + " item");
+            check(net.minecraft.world.item.Equipable.get(st) == null, a[0] + " has no armour slot");
+            check(st.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("curios", a[2]))), a[0] + " is tagged for curios:" + a[2]);
+        }
+        check(io.github.foredayner.aibnf.ai.AiController.gearProblem(wings, io.github.foredayner.aibnf.content.GearKind.RING) != null, "wings are not a ring");
         BuildRecord helm = BuildRecord.create("helm", "TEST", "script", helmet);
         helm.kind = "gear";
         helm.gear = "helmet";
@@ -1245,9 +1268,10 @@ public class AibGameTests {
         io.github.foredayner.aibnf.config.AiBuilderConfig.get().ticksPerBlock = 2;
         check(io.github.foredayner.aibnf.ai.build.ObjectItems.use(player, item, clicked), "placed from the item");
         AABB area = new AABB(clicked).inflate(4);
-        context.runAfterDelay(2, () -> {
+        // The build queue is shared with the other tests running alongside, so wait for this one to start.
+        whenTrue(context, 100, () -> !world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area, e -> true).isEmpty(),
+            "the hitboxes come first", () -> {
             var boxes = world.getEntitiesOfClass(io.github.foredayner.aibnf.content.SolidHitboxEntity.class, area, e -> true);
-            check(!boxes.isEmpty(), "the hitboxes come first");
             String tag = io.github.foredayner.aibnf.ai.build.ObjectService.objectTag(boxes.get(0));
             check(io.github.foredayner.aibnf.ai.build.ObjectBuilds.building(tag), "it is still being placed");
             io.github.foredayner.aibnf.ai.build.ObjectItems.breakObject(player, boxes.get(0).getId(), true);
@@ -1260,6 +1284,18 @@ public class AibGameTests {
                 check(!io.github.foredayner.aibnf.ai.build.ObjectBuilds.building(tag), "no longer being placed");
                 context.succeed();
             });
+        });
+    }
+
+    /** Runs {@code then} on the first tick {@code ready} holds; fails after {@code ticks} ticks without it. */
+    private static void whenTrue(GameTestHelper context, int ticks, java.util.function.BooleanSupplier ready, String what, Runnable then) {
+        context.runAfterDelay(1, () -> {
+            if (ready.getAsBoolean()) {
+                then.run();
+            } else {
+                check(ticks > 1, what);
+                whenTrue(context, ticks - 1, ready, what, then);
+            }
         });
     }
 

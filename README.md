@@ -31,7 +31,7 @@ Minecraft world: buildings out of blocks, small objects and equipment out of dis
 - **Objects**: smooth shapes painted into a fine voxel grid and drawn with display entities; solid to walk on;
   kept as items you can place and mine back.
 - **Equipment**: swords, axes, bows, staffs... and worn pieces (helmets, hats, armour, back items, pants, shoes)
-  and accessories (gloves, rings, bracelets, belts, necklaces; worn in Curios slots), drawn as
+  and accessories (gloves, rings, bracelets, belts, necklaces, charms; worn in Curios slots), drawn as
   the AI's 3D model, with iron stats of their kind, optional colour-dot effects and attack motions.
 - **보관함**: every design is saved; take any of them out again as a blueprint, object item or gear item.
 - **Cosmetic mods**: worn AI pieces work with Curios API (accessory slots) and Cosmetic Armor Reworked (cosmetic armour slots), and

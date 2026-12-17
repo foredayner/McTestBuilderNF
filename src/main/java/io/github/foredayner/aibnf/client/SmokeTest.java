@@ -208,7 +208,8 @@ public final class SmokeTest {
             // AI accessories, each in its own Curios slot.
             String[][] accessories = {
                 { "gloves", AiController.EXAMPLE_GLOVES, "hands" }, { "ring", AiController.EXAMPLE_RING, "ring" },
-                { "bracelet", Demo.BRACELET, "bracelet" }, { "belt", Demo.BELT, "belt" }, { "necklace", Demo.NECKLACE, "necklace" } };
+                { "bracelet", Demo.BRACELET, "bracelet" }, { "belt", Demo.BELT, "belt" }, { "necklace", Demo.NECKLACE, "necklace" },
+                { "charm", Demo.CHARM, "charm" } };
             for (String[] a : accessories) {
                 log("curios " + a[2] + " slot: " + io.github.foredayner.aibnf.compat.CuriosCompat.equipInFreeSlot(player, a[2],
                     GearItems.stackFor(gear(world, at, player, a[1], a[0]))));

@@ -538,7 +538,8 @@ public class AibGameTests {
             { "ring", io.github.foredayner.aibnf.ai.AiController.EXAMPLE_RING, "ring" },
             { "bracelet", Demo.BRACELET, "bracelet" },
             { "belt", Demo.BELT, "belt" },
-            { "necklace", Demo.NECKLACE, "necklace" } };
+            { "necklace", Demo.NECKLACE, "necklace" },
+            { "charm", Demo.CHARM, "charm" } };
         for (String[] a : accessories) {
             var kind = io.github.foredayner.aibnf.content.GearKind.of(a[0]);
             check(kind.id().equals(a[0]) && kind.accessory() && a[2].equals(kind.curios), a[0] + " is an accessory for the " + a[2] + " slot");

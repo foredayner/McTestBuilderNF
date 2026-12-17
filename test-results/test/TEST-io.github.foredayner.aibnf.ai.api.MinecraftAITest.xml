@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.foredayner.aibnf.ai.api.MinecraftAITest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:24:52.222Z" hostname="runnervmqxpcs" time="0.016">
+  <properties/>
+  <testcase name="blockStatesTurnWithTheBuild()" classname="io.github.foredayner.aibnf.ai.api.MinecraftAITest" time="0.011"/>
+  <testcase name="blockStateNbt()" classname="io.github.foredayner.aibnf.ai.api.MinecraftAITest" time="0.001"/>
+  <testcase name="summonCentresThePartOnTheEntity()" classname="io.github.foredayner.aibnf.ai.api.MinecraftAITest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.foredayner.aibnf.ai.build.GearAnatomyTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:24:52.521Z" hostname="runnervmqxpcs" time="0.02">
+  <properties/>
+  <testcase name="theRequestPicksWhatItNames()" classname="io.github.foredayner.aibnf.ai.build.GearAnatomyTest" time="0.02"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

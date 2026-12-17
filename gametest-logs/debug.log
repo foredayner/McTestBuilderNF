@@ -1,0 +1,236 @@
+[17Dec2026 12:25:03.434] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.268, --fml.neoFormVersion, 20240808.144430]
+[17Dec2026 12:25:03.437] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS
+[17Dec2026 12:25:03.439] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Linux arch amd64 version 6.8.0-1077-azure
+[17Dec2026 12:25:03.547] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[17Dec2026 12:25:03.593] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2396!/ Service=ModLauncher Env=SERVER
+[17Dec2026 12:25:03.929] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[17Dec2026 12:25:03.931] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		AI Build Assistant NF 2.0.0+mc1.21.1 (aibuildassistantnf)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.268 (neoforge)
+[17Dec2026 12:25:04.612] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[17Dec2026 12:25:04.625] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, .]
+[17Dec2026 12:25:05.987] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[17Dec2026 12:25:12.222] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[17Dec2026 12:25:12.226] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[17Dec2026 12:25:12.230] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[17Dec2026 12:25:12.233] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[17Dec2026 12:25:12.236] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[17Dec2026 12:25:12.320] [modloading-worker-0/INFO] [aibuildassistantnf/]: Minecraft AI Build Assistant starting...
+[17Dec2026 12:25:12.330] [modloading-worker-0/INFO] [aibuildassistantnf/]: Loaded 2 forbidden block(s)
+[17Dec2026 12:25:12.331] [modloading-worker-0/INFO] [aibuildassistantnf/]: Loaded 2 forbidden block(s)
+[17Dec2026 12:25:12.337] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.268, for MC 1.21.1
+[17Dec2026 12:25:12.676] [main/ERROR] [net.minecraft.server.dedicated.Settings/]: Failed to load properties from file: server.properties
+java.nio.file.NoSuchFileException: server.properties
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92) ~[?:?]
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106) ~[?:?]
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111) ~[?:?]
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261) ~[?:?]
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380) ~[?:?]
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:432) ~[?:?]
+	at java.base/java.nio.file.spi.FileSystemProvider.newInputStream(FileSystemProvider.java:420) ~[?:?]
+	at java.base/java.nio.file.Files.newInputStream(Files.java:160) ~[?:?]
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.dedicated.Settings.loadFromFile(Settings.java:38) ~[neoforge-21.1.268.jar%23129!/:?]
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.dedicated.DedicatedServerProperties.fromFile(DedicatedServerProperties.java:132) ~[neoforge-21.1.268.jar%23129!/:?]
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.dedicated.DedicatedServerSettings.<init>(DedicatedServerSettings.java:12) ~[neoforge-21.1.268.jar%23129!/:?]
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.Main.main(Main.java:125) ~[neoforge-21.1.268.jar%23129!/:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?]
+	at MC-BOOTSTRAP/fml_loader@4.0.45/net.neoforged.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:136) ~[loader-4.0.45.jar%23104!/:4.0]
+	at MC-BOOTSTRAP/fml_loader@4.0.45/net.neoforged.fml.loading.targets.CommonLaunchHandler.serverService(CommonLaunchHandler.java:128) ~[loader-4.0.45.jar%23104!/:4.0]
+	at MC-BOOTSTRAP/fml_loader@4.0.45/net.neoforged.fml.loading.targets.NeoForgeServerDevLaunchHandler.runService(NeoForgeServerDevLaunchHandler.java:23) ~[loader-4.0.45.jar%23104!/:4.0]
+	at MC-BOOTSTRAP/fml_loader@4.0.45/net.neoforged.fml.loading.targets.CommonLaunchHandler.lambda$launchService$4(CommonLaunchHandler.java:118) ~[loader-4.0.45.jar%23104!/:4.0]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.run(Launcher.java:103) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.Launcher.main(Launcher.java:74) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) [modlauncher-11.0.5.jar%2384!/:?]
+	at MC-BOOTSTRAP/cpw.mods.modlauncher@11.0.5/cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) [modlauncher-11.0.5.jar%2384!/:?]
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.run(BootstrapLauncher.java:210) [bootstraplauncher-2.0.2.jar:?]
+	at cpw.mods.bootstraplauncher@2.0.2/cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:69) [bootstraplauncher-2.0.2.jar:?]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[?:?]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[?:?]
+	at net.neoforged.devlaunch.Main.main(Main.java:57) [DevLaunch-1.0.2.jar:?]
+[17Dec2026 12:25:12.710] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[17Dec2026 12:25:12.761] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/McTestBuilderNF/McTestBuilderNF/build/moddev/artifacts/neoforge-21.1.268.jar%23129!/assets/.mcassetsroot' uses unexpected schema
+[17Dec2026 12:25:12.762] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/McTestBuilderNF/McTestBuilderNF/build/moddev/artifacts/neoforge-21.1.268.jar%23129!/data/.mcassetsroot' uses unexpected schema
+[17Dec2026 12:25:12.801] [main/INFO] [net.neoforged.neoforge.gametest.GameTestHooks/]: Enabled Gametest Namespaces: [aibuildassistantnf]
+[17Dec2026 12:25:13.934] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 1291 recipes
+[17Dec2026 12:25:14.125] [main/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 1400 advancements
+[17Dec2026 12:25:15.300] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[17Dec2026 12:25:15.340] [worldgen/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 2%
+[17Dec2026 12:25:15.695] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 392 ms
+[17Dec2026 12:25:15.706] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Started game test server
+[17Dec2026 12:25:15.727] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[17Dec2026 12:25:15.793] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: 34 tests are now running at position 9900002, -59, -13892730!
+[17Dec2026 12:25:17.310] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestRunner/]: Running test batch 'defaultBatch:0' (34 tests)...
+[17Dec2026 12:25:17.354] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [                                  ]
+[17Dec2026 12:25:17.465] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 1 at (-6.5, -60.0, 4.5)
+[17Dec2026 12:25:17.604] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:18.756] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 3 at (7.5, -60.0, -7.5)
+[17Dec2026 12:25:18.760] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.092] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 4 at (10.5, -60.0, -8.5)
+[17Dec2026 12:25:22.097] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.347] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 5 at (-8.5, -60.0, -1.5)
+[17Dec2026 12:25:22.349] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.411] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 6 at (-1.5, -60.0, -9.5)
+[17Dec2026 12:25:22.415] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.485] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 7 at (-0.5, -60.0, 2.5)
+[17Dec2026 12:25:22.488] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.499] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 8 at (-6.5, -60.0, -0.5)
+[17Dec2026 12:25:22.502] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.559] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 11 at (9.5, -60.0, -8.5)
+[17Dec2026 12:25:22.561] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:22.608] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 14 at (5.5, -60.0, -1.5)
+[17Dec2026 12:25:22.610] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.751] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 49 at (10.5, -60.0, -7.5)
+[17Dec2026 12:25:23.753] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.787] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 52 at (-0.5, -60.0, -2.5)
+[17Dec2026 12:25:23.790] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.840] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 53 at (5.5, -60.0, 8.5)
+[17Dec2026 12:25:23.842] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.854] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 54 at (7.5, -60.0, 10.5)
+[17Dec2026 12:25:23.856] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.913] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 55 at (-6.5, -60.0, -6.5)
+[17Dec2026 12:25:23.915] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:23.962] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 56 at (2.5, -60.0, -2.5)
+[17Dec2026 12:25:23.964] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.006] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 57 at (-4.5, -60.0, 2.5)
+[17Dec2026 12:25:24.008] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.045] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 58 at (4.5, -60.0, -9.5)
+[17Dec2026 12:25:24.047] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.095] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 93 at (-3.5, -60.0, 10.5)
+[17Dec2026 12:25:24.097] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.179] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 98 at (7.5, -60.0, -2.5)
+[17Dec2026 12:25:24.181] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.273] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 7443ms or 148 ticks behind
+[17Dec2026 12:25:24.740] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 246 at (-5.5, -60.0, -1.5)
+[17Dec2026 12:25:24.742] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.876] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 411 at (10.5, -60.0, 4.5)
+[17Dec2026 12:25:24.877] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.894] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 412 at (-4.5, -60.0, -6.5)
+[17Dec2026 12:25:24.895] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.929] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 414 at (-7.5, -60.0, -0.5)
+[17Dec2026 12:25:24.930] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:24.966] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 417 at (-1.5, -60.0, -2.5)
+[17Dec2026 12:25:24.967] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.038] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 418 at (0.5, -60.0, 3.5)
+[17Dec2026 12:25:25.040] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.056] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 419 at (-0.5, -60.0, -6.5)
+[17Dec2026 12:25:25.058] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.096] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 454 at (-5.5, -60.0, -0.5)
+[17Dec2026 12:25:25.097] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.119] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 455 at (4.5, -60.0, -4.5)
+[17Dec2026 12:25:25.120] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.195] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 456 at (-4.5, -60.0, -8.5)
+[17Dec2026 12:25:25.197] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.238] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 457 at (0.5, -60.0, 2.5)
+[17Dec2026 12:25:25.240] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.337] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 458 at (1.5, -60.0, 4.5)
+[17Dec2026 12:25:25.339] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.398] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 462 at (-3.5, -60.0, -6.5)
+[17Dec2026 12:25:25.400] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.478] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_++++++__+_+___+++++++++++_+++  ]
+[17Dec2026 12:25:25.496] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 506 at (-4.5, -60.0, 6.5)
+[17Dec2026 12:25:25.498] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.549] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 619 at (-1.5, -60.0, -6.5)
+[17Dec2026 12:25:25.551] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.558] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: test-mock-player[embedded] logged in with entity id 620 at (7.5, -60.0, -9.5)
+[17Dec2026 12:25:25.559] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player joined the game
+[17Dec2026 12:25:25.644] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_++++++__+++___+++++++++++_+++++]
+[17Dec2026 12:25:25.733] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.734] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.734] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.735] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.735] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.735] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.736] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.736] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.737] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.737] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.737] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.738] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.738] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.738] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.739] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.739] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.740] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.740] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.742] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.742] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.743] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.743] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.743] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.744] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.744] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.745] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.745] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.745] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.746] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.746] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player has made the advancement [Bring Home the Beacon]
+[17Dec2026 12:25:25.748] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++_+++_+_+++++++++++++++++]
+[17Dec2026 12:25:25.850] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++_+++++++++++++++++++]
+[17Dec2026 12:25:25.873] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:25.897] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:25.918] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:25.939] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:25.958] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:25.977] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++_+++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:26.001] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++++++++++++++++++++++++]
+[17Dec2026 12:25:26.007] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ========= 34 GAME TESTS COMPLETE IN 10.21 s ======================
+[17Dec2026 12:25:26.007] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: All 34 required tests passed :)
+[17Dec2026 12:25:26.008] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ====================================================
+[17Dec2026 12:25:26.039] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[17Dec2026 12:25:26.039] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[17Dec2026 12:25:26.151] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.152] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.159] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.159] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.162] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.162] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.165] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.165] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.168] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.168] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.171] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.172] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.176] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.176] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.179] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.180] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.182] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.182] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.187] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.187] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.189] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.189] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.192] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.192] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.194] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.194] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.197] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.197] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.200] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.200] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.202] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.202] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.205] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.205] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.207] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: test-mock-player lost connection: Server closed
+[17Dec2026 12:25:26.208] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: test-mock-player left the game
+[17Dec2026 12:25:26.210] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[17Dec2026 12:25:27.174] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:overworld
+[17Dec2026 12:25:27.861] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:the_end
+[17Dec2026 12:25:27.864] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[Test Level]'/minecraft:the_nether
+[17Dec2026 12:25:27.875] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[17Dec2026 12:25:27.875] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[17Dec2026 12:25:27.876] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[17Dec2026 12:25:27.876] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+[17Dec2026 12:25:27.897] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Game test server shutting down

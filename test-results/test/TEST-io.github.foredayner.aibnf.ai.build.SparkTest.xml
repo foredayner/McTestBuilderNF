@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.foredayner.aibnf.ai.build.SparkTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:24:52.561Z" hostname="runnervmqxpcs" time="0.013">
+  <properties/>
+  <testcase name="builtInShapesTurnsAndTilt()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="lettersAndOrderOfShots()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.002"/>
+  <testcase name="smoothPiecesAreFormsWithAnArcAndAWidth()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="customPointsAndLimits()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="boltIsAFormAndLightningIsAnOption()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="shotSettingsAreReadAndKeptSafe()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.002"/>
+  <testcase name="jsonRoundTripIsClamped()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="mistakesAreExplained()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="richEffectsKeepTheirLookColoursPhysicsAndSound()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.001"/>
+  <testcase name="settingsFromTheScript()" classname="io.github.foredayner.aibnf.ai.build.SparkTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

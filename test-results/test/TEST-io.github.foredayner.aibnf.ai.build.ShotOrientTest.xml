@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.foredayner.aibnf.ai.build.ShotOrientTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:24:52.559Z" hostname="runnervmqxpcs" time="0.001">
+  <properties/>
+  <testcase name="waveFacingIsReadInWordsKoreanToo()" classname="io.github.foredayner.aibnf.ai.build.ShotOrientTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

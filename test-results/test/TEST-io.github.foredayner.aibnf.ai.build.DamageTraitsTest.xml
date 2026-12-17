@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.foredayner.aibnf.ai.build.DamageTraitsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-17T12:24:52.488Z" hostname="runnervmqxpcs" time="0.005">
+  <properties/>
+  <testcase name="theRollScalesFromNothingToAll()" classname="io.github.foredayner.aibnf.ai.build.DamageTraitsTest" time="0.001"/>
+  <testcase name="theOrderWordsSwitchTheTraitsOnAndLeaveTheRestForTheAi()" classname="io.github.foredayner.aibnf.ai.build.DamageTraitsTest" time="0.001"/>
+  <testcase name="theTraitsAreKeptWithTheEffects()" classname="io.github.foredayner.aibnf.ai.build.DamageTraitsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

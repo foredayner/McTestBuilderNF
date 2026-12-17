@@ -83,7 +83,7 @@ public enum GearKind {
             + "under it (to -0.8), the toe sticking out to the front (-Z, to about -0.25), boots going up the leg (to "
             + "y -0.4 or higher)."),
 
-    // Accessories: no armour and no vanilla slot; with Curios installed each goes in its own Curios slot.
+    // Accessories (charm too): no armour and no vanilla slot; with Curios installed each goes in its own Curios slot.
     GLOVES("장갑", Items.LEATHER, Items.LEATHER, Wear.ARMS, "hands",
         "something worn on the hands: gloves, gauntlets, mittens, claws, boxing gloves, paws. Model ONE arm (it is "
             + "copied, mirrored, onto the other arm): the hand is the bottom of the arm, y -0.75 to -0.5; fitted parts "
@@ -105,7 +105,12 @@ public enum GearKind {
         "something around the neck: a necklace, pendant, amulet, chain, collar, medal, bow tie, tie: a thin "
             + "chain over the top of the torso (around y -0.02, from the back +Z round to the front -Z) hanging "
             + "down the front, a pendant or medal on the chest around y -0.2 to -0.4, 0.03-0.06 in front of the "
-            + "torso (z about -0.16).");
+            + "torso (z about -0.16)."),
+    CHARM("부적", Items.PAPER, Items.TOTEM_OF_UNDYING, Wear.TORSO, "charm",
+        "a small lucky charm or talisman hanging at the hip: a paper talisman, omamori, totem, clover, "
+            + "lucky coin, keychain, plush or bell on a short cord from the waist (the cord from about y -0.7 at the "
+            + "front of one hip, x about 0.15, z about -0.17, the charm hanging below it, down to y -1.05); small: "
+            + "keep it within 0.3 of the cord.");
 
     /** Which body part a worn piece is drawn on (and modelled around). */
     public enum Wear {

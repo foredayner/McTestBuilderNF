@@ -91,6 +91,12 @@ public final class Demo {
         "ai.addTube('gold_block', [[-0.13, 0, 0.1], [-0.17, -0.02, -0.14], [0, -0.22, -0.16], [0.17, -0.02, -0.14], [0.13, 0, 0.1]], 0.015)\n"
             + "ai.addEllipsoid('light_blue_stained_glass', 0, -0.28, -0.17, 0.06, 0.07, 0.03)\n";
 
+    /** A red paper talisman on a cord at the hip. */
+    public static final String CHARM =
+        "ai.addTube('red_wool', [[0.15, -0.7, -0.17], [0.16, -0.8, -0.19]], 0.012)\n"
+            + "ai.addRoundBox('red_concrete', 0.11, -1.0, -0.21, 0.1, 0.2, 0.02, 0.01)\n"
+            + "ai.addRoundBox('yellow_concrete', 0.13, -0.96, -0.225, 0.06, 0.1, 0.01, 0.005)\n";
+
     /** A beaded bracelet (worn on one wrist). */
     public static final String BRACELET =
         "ai.addRoundBox('purple_concrete', -0.15, -0.58, -0.15, 0.3, 0.08, 0.3, 0.03)\n"
